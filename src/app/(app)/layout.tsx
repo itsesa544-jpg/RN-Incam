@@ -20,7 +20,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <SidebarHeader>
           <div className="flex items-center gap-2 p-2">
             <Icons.logo className="size-8" />
-            <span className="text-lg font-semibold">TikTok Boost</span>
+            <span className="text-lg font-semibold">Bangla Booster</span>
             <SidebarTrigger className="ml-auto" />
           </div>
         </SidebarHeader>

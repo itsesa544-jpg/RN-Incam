@@ -19,12 +19,12 @@ import {
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/notice", label: "Admin Notice", icon: Bot },
   { href: "/orders", label: "Order History", icon: ListOrdered },
   { href: "/orders/new", label: "New Order", icon: PlusCircle },
   { href: "/payments/new", label: "Add Funds", icon: DollarSign },
   { href: "/referrals", label: "Referrals", icon: Users },
   { href: "/profile", label: "Profile", icon: UserCircle },
-  { href: "/admin/notice", label: "Admin Notice", icon: Bot },
 ];
 
 export function SidebarNav() {
@@ -33,6 +33,10 @@ export function SidebarNav() {
   const isActive = (href: string) => {
     if (href === "/") {
         return pathname === "/";
+    }
+    // Make sure /orders does not match /orders/new
+    if (href === "/orders") {
+        return pathname === "/orders";
     }
     return pathname.startsWith(href);
   };
