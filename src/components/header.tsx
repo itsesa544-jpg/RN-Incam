@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Search, UserCircle, LogOut, Settings, Languages, PanelLeft } from "lucide-react";
+import { Search, UserCircle, LogOut, Settings, Languages, PanelLeft, Bell } from "lucide-react";
 import { SidebarTrigger, useSidebar } from "./ui/sidebar";
 
 export function Header({ children }: { children?: React.ReactNode }) {
@@ -18,7 +18,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
   
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4 md:px-6">
-      {isMobile && <SidebarTrigger />}
+      {!isMobile && <SidebarTrigger />}
       <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
         <form className="ml-auto flex-1 sm:flex-initial">
           <div className="relative">
@@ -43,6 +43,11 @@ export function Header({ children }: { children?: React.ReactNode }) {
             <DropdownMenuItem>বাংলা</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <Button variant="outline" size="icon">
+          <Bell className="h-[1.2rem] w-[1.2rem]" />
+          <span className="sr-only">Toggle notifications</span>
+        </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

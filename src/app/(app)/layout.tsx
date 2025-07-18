@@ -9,17 +9,19 @@ import {
   SidebarFooter,
   SidebarInset,
   SidebarMenuButton,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { UserCircle, LogOut } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
-      <Sidebar>
+      <Sidebar collapsible="icon">
         <SidebarHeader>
           <div className="flex items-center gap-2 p-2">
             <Icons.logo className="size-8" />
             <span className="text-lg font-semibold">TikTok Boost</span>
+            <SidebarTrigger className="ml-auto" />
           </div>
         </SidebarHeader>
         <SidebarContent className="p-2">
