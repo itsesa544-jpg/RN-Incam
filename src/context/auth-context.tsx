@@ -86,19 +86,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     
-    // Load existing data or initialize for new user
+    // Always start with 100 for a new login unless balance exists
     const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-    const initialBalance = 100;
-    setBalance(storedBalance ? parseFloat(storedBalance) : initialBalance);
-
-    const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
-    setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
-
     if (!storedBalance) {
+        const initialBalance = 100;
+        setBalance(initialBalance);
         localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
-    }
-     if (!storedReferralStats) {
-        localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify({ clicks: 0, signups: 0 }));
+        
+        const initialStats = { clicks: 0, signups: 0 };
+        setReferralStats(initialStats);
+        localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+    } else {
+        setBalance(parseFloat(storedBalance));
+        const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
+        setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
     }
   };
 
