@@ -3,11 +3,12 @@
 import React, { useState, useEffect } from "react";
 
 const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
-const MAX_AMOUNT = 10000; // Maximum amount to be reached
+const INITIAL_AMOUNT = 100;
+const DAILY_INCREASE = 10;
 
 export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState("");
-  const [amount, setAmount] = useState(0);
+  const [amount, setAmount] = useState(INITIAL_AMOUNT);
 
   useEffect(() => {
     const countDownDate = new Date(
@@ -21,7 +22,7 @@ export default function HomePage() {
       if (distance < 0) {
         clearInterval(interval);
         setTimeLeft("00:00:00");
-        setAmount(MAX_AMOUNT);
+        setAmount(INITIAL_AMOUNT + DAILY_INCREASE);
       } else {
         const hours = Math.floor(distance / (1000 * 60 * 60));
         const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
@@ -36,8 +37,8 @@ export default function HomePage() {
         );
         
         const elapsedSeconds = TOTAL_DURATION - Math.floor(distance / 1000);
-        const currentAmount = (elapsedSeconds / TOTAL_DURATION) * MAX_AMOUNT;
-        setAmount(Math.round(currentAmount));
+        const addedAmount = (elapsedSeconds / TOTAL_DURATION) * DAILY_INCREASE;
+        setAmount(INITIAL_AMOUNT + addedAmount);
       }
     }, 1000);
 
@@ -57,7 +58,7 @@ export default function HomePage() {
        <div className="text-center">
           <span className="font-semibold text-lg">Current Amount:</span>
           <div className="text-5xl font-bold text-primary p-4 rounded-lg bg-primary/10 mt-2">
-            ৳{amount.toLocaleString()}
+            ৳{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
         </div>
     </div>
