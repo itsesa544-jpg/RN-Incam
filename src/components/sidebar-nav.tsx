@@ -9,11 +9,16 @@ import {
 } from "./ui/sidebar";
 import {
   LayoutDashboard,
+  Package,
+  Users,
+  CreditCard,
+  Gift,
+  Megaphone,
+  User,
+  Settings,
 } from "lucide-react";
 
-const navItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-];
+const navItems: { href: string; label: string; icon: React.ElementType }[] = [];
 
 export function SidebarNav() {
   const pathname = usePathname();
@@ -26,16 +31,16 @@ export function SidebarNav() {
     <SidebarMenu>
       {navItems.map((item) => (
         <SidebarMenuItem key={item.href}>
-          <Link href={item.href} passHref legacyBehavior>
+          <Link href={item.href} passHref>
             <SidebarMenuButton
               asChild
               isActive={isActive(item.href)}
               tooltip={item.label}
             >
-              <a>
+              <div>
                 <item.icon />
                 <span>{item.label}</span>
-              </a>
+              </div>
             </SidebarMenuButton>
           </Link>
         </SidebarMenuItem>
