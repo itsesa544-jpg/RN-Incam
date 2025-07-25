@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -9,16 +10,13 @@ import {
 } from "./ui/sidebar";
 import {
   LayoutDashboard,
-  Package,
-  Users,
-  CreditCard,
-  Gift,
-  Megaphone,
   User,
-  Settings,
 } from "lucide-react";
 
-const navItems: { href: string; label: string; icon: React.ElementType }[] = [];
+const navItems = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/profile", label: "Profile", icon: User },
+];
 
 export function SidebarNav() {
   const pathname = usePathname();

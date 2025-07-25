@@ -10,11 +10,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, LogOut, Settings, Bell } from "lucide-react";
+import { UserCircle, LogOut, Bell } from "lucide-react";
 import { SidebarTrigger, useSidebar } from "./ui/sidebar";
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export function Header({ children }: { children?: React.ReactNode }) {
   const { isMobile } = useSidebar();
@@ -48,10 +49,12 @@ export function Header({ children }: { children?: React.ReactNode }) {
                 {user ? user.identifier : "My Account"}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Settings</span>
-              </DropdownMenuItem>
+              <Link href="/profile" passHref>
+                <DropdownMenuItem>
+                    <UserCircle className="mr-2 h-4 w-4" />
+                    <span>Profile</span>
+                </DropdownMenuItem>
+              </Link>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
