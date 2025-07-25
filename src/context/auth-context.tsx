@@ -12,14 +12,23 @@ interface ReferralStats {
   signups: number;
 }
 
+export interface Investment {
+  companyId: string;
+  companyName: string;
+  amount: number;
+  purchaseDate: string;
+}
+
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   balance: number;
   referralStats: ReferralStats;
+  investments: Investment[];
   login: (user: User) => void;
   logout: () => void;
   updateBalance: (amount: number) => void;
+  addInvestment: (investment: Omit<Investment, 'purchaseDate'>) => void;
   incrementReferralClicks: () => void;
   incrementReferralSignups: () => void;
 }
@@ -29,13 +38,17 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const USER_STORAGE_KEY = "app_user";
 const BALANCE_STORAGE_KEY = "app_balance";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
+const INVESTMENTS_STORAGE_KEY = "app_investments";
 const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
+
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState<number>(0);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
+  const [investments, setInvestments] = useState<Investment[]>([]);
+
 
   useEffect(() => {
     // Check for user, balance and referral stats in localStorage on initial load
@@ -65,6 +78,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
         }
         
+        const storedInvestments = localStorage.getItem(INVESTMENTS_STORAGE_KEY);
+        if (storedInvestments) {
+            setInvestments(JSON.parse(storedInvestments));
+        }
+        
         // Check if there's a pending reward for this user (as a referrer)
         const pendingReward = localStorage.getItem(REFERRER_REWARD_PENDING_KEY);
         if(pendingReward) {
@@ -82,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(USER_STORAGE_KEY);
       localStorage.removeItem(BALANCE_STORAGE_KEY);
       localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
+      localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
     }
     setLoading(false);
   }, []);
@@ -97,15 +116,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initialStats = { clicks: 0, signups: 0 };
     setReferralStats(initialStats);
     localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+
+    setInvestments([]);
+    localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
   };
 
   const logout = () => {
     setUser(null);
     setBalance(0);
     setReferralStats({ clicks: 0, signups: 0 });
+    setInvestments([]);
     localStorage.removeItem(USER_STORAGE_KEY);
     localStorage.removeItem(BALANCE_STORAGE_KEY);
     localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
+    localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
   };
   
   const updateBalance = (amount: number) => {
@@ -114,6 +138,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem(BALANCE_STORAGE_KEY, String(newBalance));
           return newBalance;
       });
+  };
+
+  const addInvestment = (investment: Omit<Investment, 'purchaseDate'>) => {
+    setInvestments(prevInvestments => {
+        const newInvestment: Investment = {
+            ...investment,
+            purchaseDate: new Date().toISOString(),
+        };
+        const newInvestments = [...prevInvestments, newInvestment];
+        localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(newInvestments));
+        return newInvestments;
+    });
   };
 
   const incrementReferralClicks = () => {
@@ -139,7 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, balance, updateBalance, referralStats, incrementReferralClicks, incrementReferralSignups }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, balance, updateBalance, referralStats, incrementReferralClicks, incrementReferralSignups, investments, addInvestment }}>
       {children}
     </AuthContext.Provider>
   );

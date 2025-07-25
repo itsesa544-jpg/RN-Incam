@@ -41,7 +41,7 @@ const chartConfig = {
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
   const companyId = params.id;
-  const { balance, updateBalance } = useAuth();
+  const { balance, updateBalance, addInvestment } = useAuth();
   const { toast } = useToast();
   const [buyAmount, setBuyAmount] = useState("");
   
@@ -71,6 +71,13 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
 
     // Deduct from balance
     updateBalance(-amount);
+
+    // Add to investments
+    addInvestment({
+        companyId,
+        companyName,
+        amount,
+    });
 
     toast({
         title: "Purchase Successful!",

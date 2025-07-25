@@ -1,10 +1,11 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { useAuth } from "@/context/auth-context";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useAuth, Investment } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ArrowDown, ArrowUp, TrendingUp } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ArrowDown, ArrowUp, TrendingUp, Briefcase, DollarSign } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,10 +22,48 @@ const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
   earning: Math.random() * 1, // Individual earning potential
 }));
 
+function InvestmentsDialog({ children }: { children: React.ReactNode }) {
+    const { investments } = useAuth();
+    
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                {children}
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Your Investments</DialogTitle>
+                    <CardDescription>A list of all the shares you have purchased.</CardDescription>
+                </DialogHeader>
+                {investments.length > 0 ? (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Company</TableHead>
+                                <TableHead className="text-right">Amount</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {investments.map((investment, index) => (
+                                <TableRow key={index}>
+                                    <TableCell className="font-medium">{investment.companyName}</TableCell>
+                                    <TableCell className="text-right">৳{investment.amount.toFixed(2)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <p className="text-center text-muted-foreground py-4">You have not made any investments yet.</p>
+                )}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState("24:00:00");
   const [potentialEarning, setPotentialEarning] = useState(0);
-  const { balance } = useAuth();
+  const { balance, investments } = useAuth();
   
   const [companies, setCompanies] = useState(initialCompanies);
   const router = useRouter();
@@ -34,6 +73,10 @@ export default function HomePage() {
     intervalId: null as NodeJS.Timeout | null,
     marketIntervalId: null as NodeJS.Timeout | null,
   });
+
+  const totalInvested = useMemo(() => {
+    return investments.reduce((acc, investment) => acc + investment.amount, 0);
+  }, [investments]);
 
   useEffect(() => {
     let storedEndTime = 0;
@@ -84,7 +127,7 @@ export default function HomePage() {
         const elapsedSeconds = TOTAL_DURATION - Math.floor(distance / 1000);
         const elapsedRatio = elapsedSeconds / TOTAL_DURATION;
 
-        const totalDailyEarning = balance * DAILY_INCREASE_PERCENTAGE;
+        const totalDailyEarning = (balance + totalInvested) * DAILY_INCREASE_PERCENTAGE;
         const totalPotentialEarning = elapsedRatio * totalDailyEarning;
         setPotentialEarning(totalPotentialEarning);
       }
@@ -117,17 +160,38 @@ export default function HomePage() {
         if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
         if (countdownState.current.marketIntervalId) clearInterval(countdownState.current.marketIntervalId);
     };
-  }, [balance]); 
+  }, [balance, totalInvested]); 
 
   return (
     <div className="flex flex-col gap-8">
-        <div className="flex h-[calc(100vh-20rem)] w-full flex-col items-center justify-center gap-8 rounded-xl border border-dashed">
-            <div className="text-center">
-                <span className="font-semibold text-lg">Current Balance:</span>
-                <div className="text-5xl font-bold text-primary p-4 rounded-lg bg-primary/10 mt-2">
-                    ৳{balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-            </div>
+        <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Current Balance</CardTitle>
+                    <DollarSign className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">
+                        ৳{balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                </CardContent>
+            </Card>
+             <InvestmentsDialog>
+                <Card className="cursor-pointer">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Total Invested</CardTitle>
+                        <Briefcase className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">
+                           ৳{totalInvested.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                    </CardContent>
+                </Card>
+            </InvestmentsDialog>
+        </div>
+        
+        <div className="flex h-64 w-full flex-col items-center justify-center gap-8 rounded-xl border border-dashed">
             <Link href="/earnings" className="text-center cursor-pointer">
                 <span className="font-semibold text-lg">Today's Earning (Ends in {timeLeft}):</span>
                 <div className="text-4xl font-bold text-green-600 p-2 rounded-lg mt-2">
@@ -135,6 +199,7 @@ export default function HomePage() {
                 </div>
             </Link>
         </div>
+
 
         <Card id="company-shares">
             <CardHeader className="flex flex-row items-center justify-between">
