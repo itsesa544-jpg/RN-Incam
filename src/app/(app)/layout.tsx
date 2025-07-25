@@ -16,6 +16,37 @@ import {
   SidebarInset,
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toaster";
+import Link from "next/link";
+import { Home, ListOrdered, PlusCircle, History, User } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+const bottomNavItems = [
+    { href: "/", label: "Home", icon: Home },
+    { href: "/orders", label: "Orders", icon: ListOrdered },
+    { href: "/deposit", label: "Add Fund", icon: PlusCircle },
+    { href: "/recharge", label: "Recharge", icon: History },
+    { href: "/profile", label: "Profile", icon: User },
+]
+
+
+function BottomNavBar() {
+    const pathname = usePathname();
+    const isActive = (href: string) => pathname === href;
+
+    return (
+        <div className="fixed bottom-0 left-0 z-50 w-full h-16 bg-background border-t md:hidden">
+            <div className="grid h-full max-w-lg grid-cols-5 mx-auto font-medium">
+                {bottomNavItems.map(item => (
+                    <Link key={item.href} href={item.href} className={cn("inline-flex flex-col items-center justify-center px-5 hover:bg-accent group", isActive(item.href) ? "text-primary" : "text-muted-foreground")}>
+                        <item.icon className="w-5 h-5 mb-1" />
+                        <span className="text-xs">{item.label}</span>
+                    </Link>
+                ))}
+            </div>
+        </div>
+    )
+}
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -37,7 +68,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon" variant="inset">
+      <Sidebar collapsible="icon" variant="inset" className="hidden md:block">
         <SidebarHeader>
           <div className="flex items-center gap-2 p-2">
             <Icons.logo className="size-8" />
@@ -51,7 +82,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </Sidebar>
       <SidebarInset>
         <Header />
-        <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 md:p-6 lg:p-8 mb-16 md:mb-0">{children}</main>
+        <BottomNavBar />
       </SidebarInset>
       <Toaster />
     </SidebarProvider>

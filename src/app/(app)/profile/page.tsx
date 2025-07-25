@@ -2,12 +2,60 @@
 "use client";
 
 import { useAuth } from "@/context/auth-context";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { User, Camera, Copy, Share2 } from "lucide-react";
+import React, { useMemo, useState, useRef } from "react";
+import Link from "next/link";
 
 export default function ProfilePage() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const referralLink = useMemo(() => {
+    if (!user) return "";
+    const code = btoa(user.identifier).slice(0, 10);
+    return `${window.location.origin}/signup?ref=${code}`;
+  }, [user]);
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(referralLink).then(() => {
+      toast({
+        title: "Copied to clipboard!",
+        description: "Your referral link has been copied.",
+      });
+    }, (err) => {
+        toast({
+            variant: "destructive",
+            title: "Failed to copy",
+            description: "Could not copy the link to your clipboard.",
+        });
+    });
+  };
+  
+  const handleAvatarClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setAvatarUrl(reader.result as string);
+         toast({
+            title: "Profile picture updated!",
+            description: "Your new picture has been saved.",
+         });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   if (!user) {
     return (
@@ -24,26 +72,70 @@ export default function ProfilePage() {
     return <User className="h-12 w-12" />;
   };
 
+  const userName = user.identifier.split('@')[0];
+
   return (
-    <div className="flex flex-col gap-8">
-       <h1 className="text-3xl font-bold">My Profile</h1>
-       <Card className="w-full max-w-lg">
+    <div className="flex flex-col items-center gap-6 pt-4">
+      <div className="relative">
+        <Avatar className="h-28 w-28 border-4 border-primary/20">
+            <AvatarImage src={avatarUrl ?? undefined} alt="User avatar" />
+            <AvatarFallback className="text-4xl bg-muted">
+                {getInitials(user.identifier)}
+            </AvatarFallback>
+        </Avatar>
+        <input 
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            className="hidden"
+            accept="image/*"
+        />
+        <Button 
+            size="icon" 
+            className="absolute bottom-0 right-0 rounded-full"
+            onClick={handleAvatarClick}
+        >
+            <Camera className="h-5 w-5"/>
+        </Button>
+      </div>
+
+      <div className="text-center">
+        <h1 className="text-2xl font-bold">{userName}</h1>
+        <p className="text-muted-foreground">{user.identifier}</p>
+      </div>
+
+      <Card className="w-full max-w-md text-center">
         <CardHeader>
-            <div className="flex items-center gap-4">
-                 <Avatar className="h-16 w-16">
-                    <AvatarFallback className="text-2xl">
-                        {getInitials(user.identifier)}
-                    </AvatarFallback>
-                </Avatar>
-                <div>
-                    <CardTitle className="text-2xl">{user.identifier}</CardTitle>
-                </div>
-            </div>
+            <CardDescription>Current Balance</CardDescription>
+            <CardTitle className="text-4xl text-primary">৳750.90</CardTitle>
         </CardHeader>
-        <CardContent>
-            <p className="text-muted-foreground">Here you can view and manage your profile details.</p>
+      </Card>
+      
+      <Card className="w-full max-w-md">
+        <CardHeader>
+            <div className="flex items-center gap-2">
+                <div className="bg-primary/10 p-2 rounded-lg">
+                    <User className="h-5 w-5 text-primary"/>
+                </div>
+                <CardTitle>Refer & Earn</CardTitle>
+            </div>
+            <CardDescription>Share your referral link and earn rewards! Check your referral history.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+             <div className="flex w-full items-center space-x-2">
+                <Input type="text" value={referralLink} readOnly className="bg-muted border-none"/>
+                <Button size="icon" variant="outline" onClick={copyToClipboard}>
+                    <Copy className="h-4 w-4" />
+                </Button>
+                 <Button size="icon" variant="outline">
+                    <Share2 className="h-4 w-4" />
+                </Button>
+            </div>
+            <Link href="#" className="text-sm font-medium text-primary hover:underline">
+                View Referral History →
+            </Link>
         </CardContent>
-       </Card>
+      </Card>
     </div>
   );
 }
