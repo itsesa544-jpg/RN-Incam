@@ -7,9 +7,19 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { User, Camera, Copy, Share2 } from "lucide-react";
+import { User, Camera, Copy, Share2, ArrowDown, ArrowUp } from "lucide-react";
 import React, { useMemo, useState, useRef } from "react";
 import Link from "next/link";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+const dailyTransactions = [
+  { type: "Income", description: "Referral Signup Bonus", amount: 5.00, date: "2024-07-30" },
+  { type: "Income", description: "Daily Earning", amount: 10.00, date: "2024-07-30" },
+  { type: "Expense", description: "Share Purchase: Company 3", amount: -52.50, date: "2024-07-30" },
+  { type: "Income", description: "Referral Click", amount: 1.00, date: "2024-07-29" },
+  { type: "Income", description: "Deposit via bKash", amount: 500.00, date: "2024-07-29" },
+];
+
 
 export default function ProfilePage() {
   const { user, balance } = useAuth();
@@ -134,6 +144,37 @@ export default function ProfilePage() {
             <Link href="/referral/history" className="text-sm font-medium text-primary hover:underline">
                 View Referral History →
             </Link>
+        </CardContent>
+      </Card>
+
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle>Daily Transactions</CardTitle>
+          <CardDescription>Your recent income and expenses.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Description</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {dailyTransactions.map((transaction, index) => (
+                <TableRow key={index}>
+                  <TableCell>
+                    <div className="font-medium">{transaction.description}</div>
+                    <div className="text-xs text-muted-foreground">{transaction.date}</div>
+                  </TableCell>
+                  <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${transaction.amount >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    {transaction.amount >= 0 ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                    ৳{Math.abs(transaction.amount).toFixed(2)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>

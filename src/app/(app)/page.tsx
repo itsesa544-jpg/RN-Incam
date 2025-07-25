@@ -6,6 +6,8 @@ import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowDown, ArrowUp, TrendingUp } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
 const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase
@@ -23,6 +25,7 @@ export default function HomePage() {
   const { balance } = useAuth();
   
   const [companies, setCompanies] = useState(initialCompanies);
+  const router = useRouter();
 
   const countdownState = useRef({
     endTime: 0,
@@ -130,7 +133,7 @@ export default function HomePage() {
                     </TableHeader>
                     <TableBody>
                         {companies.map(company => (
-                             <TableRow key={company.id}>
+                             <TableRow key={company.id} onClick={() => router.push(`/shares/${company.id}`)} className="cursor-pointer">
                                 <TableCell className="font-medium">{company.name}</TableCell>
                                 <TableCell className="text-right font-mono">৳{company.price.toFixed(2)}</TableCell>
                                 <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${company.change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
