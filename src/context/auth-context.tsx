@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (storedBalance) {
           setBalance(parseFloat(storedBalance));
         } else {
-            const initialBalance = 0;
+            const initialBalance = 100;
             setBalance(initialBalance);
             localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
         }
@@ -88,13 +88,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     // Load existing data or initialize for new user
     const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-    setBalance(storedBalance ? parseFloat(storedBalance) : 0);
+    const initialBalance = 100;
+    setBalance(storedBalance ? parseFloat(storedBalance) : initialBalance);
 
     const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
     setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
 
     if (!storedBalance) {
-        localStorage.setItem(BALANCE_STORAGE_KEY, '0');
+        localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
     }
      if (!storedReferralStats) {
         localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify({ clicks: 0, signups: 0 }));
