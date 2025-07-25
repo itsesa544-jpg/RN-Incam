@@ -6,12 +6,9 @@ import {
   Sidebar,
   SidebarHeader,
   SidebarContent,
-  SidebarFooter,
-  SidebarInset,
-  SidebarMenuButton,
   SidebarTrigger,
+  SidebarInset,
 } from "@/components/ui/sidebar";
-import { UserCircle, LogOut } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,19 +17,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <SidebarHeader>
           <div className="flex items-center gap-2 p-2">
             <Icons.logo className="size-8" />
-            <span className="text-lg font-semibold">Bangla Booster</span>
+            <span className="text-lg font-semibold">App</span>
             <SidebarTrigger className="ml-auto" />
           </div>
         </SidebarHeader>
         <SidebarContent className="p-2">
           <SidebarNav />
         </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenuButton>
-            <UserCircle />
-            <span>John Doe</span>
-          </SidebarMenuButton>
-        </SidebarFooter>
       </Sidebar>
       <SidebarInset>
         <Header />
