@@ -5,7 +5,9 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useAuth, Investment } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowDown, ArrowUp, TrendingUp, Briefcase, DollarSign } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowDown, ArrowUp, TrendingUp, Briefcase, DollarSign, X } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,7 +25,25 @@ const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 function InvestmentsDialog({ children }: { children: React.ReactNode }) {
-    const { investments } = useAuth();
+    const { investments, sellInvestment, updateBalance } = useAuth();
+    const { toast } = useToast();
+
+    const handleSell = (investment: Investment, index: number) => {
+        // Assume a 10% profit for demo purposes
+        const profit = investment.amount * 0.10;
+        const sellAmount = investment.amount + profit;
+
+        // Add the amount back to balance
+        updateBalance(sellAmount);
+
+        // Remove the investment
+        sellInvestment(index);
+
+        toast({
+            title: "Investment Sold!",
+            description: `You sold your investment in ${investment.companyName} for ৳${sellAmount.toFixed(2)} (including profit).`,
+        });
+    };
     
     return (
         <Dialog>
@@ -40,14 +60,25 @@ function InvestmentsDialog({ children }: { children: React.ReactNode }) {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Company</TableHead>
-                                <TableHead className="text-right">Amount</TableHead>
+                                <TableHead>Amount</TableHead>
+                                <TableHead className="text-right">Action</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {investments.map((investment, index) => (
                                 <TableRow key={index}>
                                     <TableCell className="font-medium">{investment.companyName}</TableCell>
-                                    <TableCell className="text-right">৳{investment.amount.toFixed(2)}</TableCell>
+                                    <TableCell>৳{investment.amount.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">
+                                        <Button
+                                            variant="destructive"
+                                            size="sm"
+                                            onClick={() => handleSell(investment, index)}
+                                        >
+                                            <X className="mr-1 h-4 w-4" />
+                                            Sell
+                                        </Button>
+                                    </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

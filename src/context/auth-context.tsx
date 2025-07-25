@@ -29,6 +29,7 @@ interface AuthContextType {
   logout: () => void;
   updateBalance: (amount: number) => void;
   addInvestment: (investment: Omit<Investment, 'purchaseDate'>) => void;
+  sellInvestment: (investmentIndex: number) => void;
   incrementReferralClicks: () => void;
   incrementReferralSignups: () => void;
 }
@@ -152,6 +153,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const sellInvestment = (investmentIndex: number) => {
+    setInvestments(prevInvestments => {
+        const newInvestments = prevInvestments.filter((_, index) => index !== investmentIndex);
+        localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(newInvestments));
+        return newInvestments;
+    });
+  };
+
   const incrementReferralClicks = () => {
     // This is a placeholder for a backend call.
     // For now, we assume the referrer is the currently logged-in user.
@@ -175,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, balance, updateBalance, referralStats, incrementReferralClicks, incrementReferralSignups, investments, addInvestment }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, balance, updateBalance, referralStats, incrementReferralClicks, incrementReferralSignups, investments, addInvestment, sellInvestment }}>
       {children}
     </AuthContext.Provider>
   );
