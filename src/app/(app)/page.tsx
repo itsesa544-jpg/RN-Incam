@@ -2,13 +2,13 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowDown, ArrowUp, TrendingUp } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
-const INITIAL_AMOUNT = 100;
-const DAILY_INCREASE = 10;
+const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase
 
 const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
   id: i + 1,
@@ -18,8 +18,10 @@ const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 export default function HomePage() {
-  const [timeLeft, setTimeLeft] = useState("00:00:00");
-  const [amount, setAmount] = useState(INITIAL_AMOUNT);
+  const [timeLeft, setTimeLeft] = useState("24:00:00");
+  const [potentialEarning, setPotentialEarning] = useState(0);
+  const { balance } = useAuth();
+  
   const [companies, setCompanies] = useState(initialCompanies);
 
   const countdownState = useRef({
@@ -39,19 +41,22 @@ export default function HomePage() {
       const newEndTime = now + TOTAL_DURATION * 1000;
       countdownState.current.endTime = newEndTime;
       localStorage.setItem('countdownEndTime', newEndTime.toString());
-      localStorage.setItem('countdownInitialAmount', INITIAL_AMOUNT.toString());
     }
     
-    const initialAmountFromStorage = parseFloat(localStorage.getItem('countdownInitialAmount') || '100');
-
     const updateTimers = () => {
       const currentTime = new Date().getTime();
       const distance = countdownState.current.endTime - currentTime;
 
       if (distance < 0) {
         if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
-        setTimeLeft("00:00:00");
-        setAmount(initialAmountFromStorage + DAILY_INCREASE);
+        // Reset for the next 24-hour cycle
+        const newEndTime = new Date().getTime() + TOTAL_DURATION * 1000;
+        countdownState.current.endTime = newEndTime;
+        localStorage.setItem('countdownEndTime', newEndTime.toString());
+        
+        // For demonstration, we just reset the timer and earnings display
+        setTimeLeft("24:00:00");
+        setPotentialEarning(0);
       } else {
         const hours = Math.floor(distance / (1000 * 60 * 60));
         const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
@@ -66,8 +71,8 @@ export default function HomePage() {
         );
         
         const elapsedSeconds = TOTAL_DURATION - Math.floor(distance / 1000);
-        const addedAmount = (elapsedSeconds / TOTAL_DURATION) * DAILY_INCREASE;
-        setAmount(initialAmountFromStorage + addedAmount);
+        const earning = (elapsedSeconds / TOTAL_DURATION) * (balance * DAILY_INCREASE_PERCENTAGE);
+        setPotentialEarning(earning);
       }
     };
     
@@ -88,28 +93,26 @@ export default function HomePage() {
         if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
         if (countdownState.current.marketIntervalId) clearInterval(countdownState.current.marketIntervalId);
     };
-  }, []);
+  }, [balance]); // Rerun when balance changes
 
   return (
     <div className="flex flex-col gap-8">
         <div className="flex h-[calc(100vh-20rem)] w-full flex-col items-center justify-center gap-8 rounded-xl border border-dashed">
-            {timeLeft && (
-                <div className="text-center">
-                <span className="font-semibold text-lg">Offer ends in:</span>
-                <div className="text-6xl font-bold text-primary p-2 rounded-lg mt-2">
-                    {timeLeft}
-                </div>
-                </div>
-            )}
             <div className="text-center">
-                <span className="font-semibold text-lg">Current Amount:</span>
+                <span className="font-semibold text-lg">Current Balance:</span>
                 <div className="text-5xl font-bold text-primary p-4 rounded-lg bg-primary/10 mt-2">
-                    ৳{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ৳{balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+            </div>
+             <div className="text-center">
+                <span className="font-semibold text-lg">Today's Earning (Ends in {timeLeft}):</span>
+                <div className="text-4xl font-bold text-green-600 p-2 rounded-lg mt-2">
+                    + ৳{potentialEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
             </div>
         </div>
 
-        <Card>
+        <Card id="company-shares">
             <CardHeader className="flex flex-row items-center justify-between">
                  <div className="flex items-center gap-2">
                     <TrendingUp className="h-6 w-6" />
