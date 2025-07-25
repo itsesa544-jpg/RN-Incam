@@ -13,12 +13,14 @@ import {
   User,
   Banknote,
   Share2,
+  DollarSign,
 } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/deposit", label: "Deposit", icon: Banknote },
   { href: "/referral", label: "Referral", icon: Share2 },
+  { href: "/earnings", label: "Earnings", icon: DollarSign },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
@@ -28,6 +30,9 @@ export function SidebarNav() {
   const isActive = (href: string) => {
     if (href === '/referral') {
         return pathname.startsWith('/referral');
+    }
+     if (href === '/earnings') {
+        return pathname.startsWith('/earnings');
     }
     return pathname === href;
   };

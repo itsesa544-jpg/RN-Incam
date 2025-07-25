@@ -46,12 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(currentUser);
       
         const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-        if (storedBalance) {
-          setBalance(parseFloat(storedBalance));
+        const initialBalance = 100; // Always ensure at least 100
+        const currentBalance = storedBalance ? parseFloat(storedBalance) : initialBalance;
+        
+        if (currentBalance < initialBalance) {
+             setBalance(initialBalance);
+             localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
         } else {
-            const initialBalance = 100;
-            setBalance(initialBalance);
-            localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
+            setBalance(currentBalance);
         }
   
         const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
@@ -72,6 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
             localStorage.removeItem(REFERRER_REWARD_PENDING_KEY);
         }
+      } else {
+         setBalance(100);
       }
     } catch (error) {
       console.error("Failed to parse data from localStorage", error);
@@ -86,21 +90,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     
-    // Always start with 100 for a new login unless balance exists
-    const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-    if (!storedBalance) {
-        const initialBalance = 100;
-        setBalance(initialBalance);
-        localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
-        
-        const initialStats = { clicks: 0, signups: 0 };
-        setReferralStats(initialStats);
-        localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
-    } else {
-        setBalance(parseFloat(storedBalance));
-        const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
-        setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
-    }
+    const initialBalance = 100;
+    setBalance(initialBalance);
+    localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
+    
+    const initialStats = { clicks: 0, signups: 0 };
+    setReferralStats(initialStats);
+    localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
   };
 
   const logout = () => {

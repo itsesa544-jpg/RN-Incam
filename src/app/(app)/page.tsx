@@ -8,12 +8,6 @@ import { ArrowDown, ArrowUp, TrendingUp } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Briefcase } from "lucide-react";
 
 
 const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
@@ -30,7 +24,6 @@ const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
 export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState("24:00:00");
   const [potentialEarning, setPotentialEarning] = useState(0);
-  const [companyEarnings, setCompanyEarnings] = useState(initialCompanies.map(c => ({...c, currentEarning: 0})));
   const { balance } = useAuth();
   
   const [companies, setCompanies] = useState(initialCompanies);
@@ -69,7 +62,6 @@ export default function HomePage() {
         // For demonstration, we just reset the timer and earnings display
         setTimeLeft("24:00:00");
         setPotentialEarning(0);
-        setCompanyEarnings(initialCompanies.map(c => ({...c, currentEarning: 0})));
       } else {
         const hours = Math.floor(distance / (1000 * 60 * 60));
         const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
@@ -89,12 +81,6 @@ export default function HomePage() {
         const totalDailyEarning = balance * DAILY_INCREASE_PERCENTAGE;
         const totalPotentialEarning = elapsedRatio * totalDailyEarning;
         setPotentialEarning(totalPotentialEarning);
-        
-        const totalEarningPotential = companyEarnings.reduce((sum, c) => sum + c.earning, 0);
-        setCompanyEarnings(prev => prev.map(c => {
-            const companyEarningRatio = c.earning / totalEarningPotential;
-            return {...c, currentEarning: totalPotentialEarning * companyEarningRatio };
-        }));
       }
     };
     
@@ -126,47 +112,12 @@ export default function HomePage() {
                     ৳{balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
             </div>
-            <Popover>
-              <PopoverTrigger asChild>
-                <div className="text-center cursor-pointer">
-                    <span className="font-semibold text-lg">Today's Earning (Ends in {timeLeft}):</span>
-                    <div className="text-4xl font-bold text-green-600 p-2 rounded-lg mt-2">
-                        + ৳{potentialEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
+            <Link href="/earnings" className="text-center cursor-pointer">
+                <span className="font-semibold text-lg">Today's Earning (Ends in {timeLeft}):</span>
+                <div className="text-4xl font-bold text-green-600 p-2 rounded-lg mt-2">
+                    + ৳{potentialEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
-              </PopoverTrigger>
-              <PopoverContent className="w-80">
-                <Card className="border-none shadow-none">
-                  <CardHeader>
-                      <div className="flex items-center gap-2">
-                          <Briefcase className="h-5 w-5 text-primary"/>
-                          <CardTitle>Earning Sources</CardTitle>
-                      </div>
-                      <CardDescription>Earnings from each company today.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Company</TableHead>
-                          <TableHead className="text-right">Earning</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {companyEarnings.map((company) => (
-                          <TableRow key={company.id}>
-                            <TableCell className="font-medium">{company.name}</TableCell>
-                            <TableCell className="text-right font-mono text-green-500">
-                              +৳{company.currentEarning.toFixed(2)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              </PopoverContent>
-            </Popover>
+            </Link>
         </div>
 
         <Card id="company-shares">
