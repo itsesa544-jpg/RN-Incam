@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -11,11 +12,20 @@ import {
 import { Button } from "./ui/button";
 import { UserCircle, LogOut, Settings, Bell } from "lucide-react";
 import { SidebarTrigger, useSidebar } from "./ui/sidebar";
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { useAuth } from "@/context/auth-context";
+import { useRouter } from "next/navigation";
 
 export function Header({ children }: { children?: React.ReactNode }) {
   const { isMobile } = useSidebar();
-  
+  const { user, logout } = useAuth();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    logout();
+    router.push("/login");
+  };
+
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4 md:px-6">
       {!isMobile && <SidebarTrigger />}
@@ -34,14 +44,16 @@ export function Header({ children }: { children?: React.ReactNode }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuLabel>
+                {user ? user.identifier : "My Account"}
+              </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem>
                 <Settings className="mr-2 h-4 w-4" />
                 <span>Settings</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
                 <span>Logout</span>
               </DropdownMenuItem>
