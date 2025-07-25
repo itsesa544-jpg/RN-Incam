@@ -15,13 +15,20 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/auth-context";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function SignupPage() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const { login } = useAuth();
+  const { user, login } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    if (user) {
+      router.push("/");
+    }
+  }, [user, router]);
+
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +41,10 @@ export default function SignupPage() {
       alert("Please enter email/phone and password.");
     }
   };
+  
+  if (user) {
+    return null; // or a loading indicator
+  }
 
   return (
     <div className="flex h-screen w-full items-center justify-center bg-background">
