@@ -17,6 +17,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 
+const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
+
 export default function SignupPage() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -33,15 +35,12 @@ export default function SignupPage() {
   useEffect(() => {
     const refCode = searchParams.get('ref');
     if (refCode) {
-        // In a real app, you would have a backend to validate this ref code
-        // and credit the referrer. For now, we'll just simulate the click reward.
-        // We can't credit the signup reward until the user actually signs up.
-        console.log(`User arrived with referral code: ${refCode}. Simulating click reward for referrer.`);
-        
-        // This is tricky. We can't easily credit the original user without a backend.
-        // This is a placeholder for where that logic would go.
-        // For the prototype, we can't implement this part fully on the client.
-        // Let's pretend the click was registered.
+        // This simulates giving the referrer a click reward.
+        // In a real app, a backend would handle this.
+        // We set a flag in localStorage that the AuthProvider can check
+        // when the referrer next opens the app.
+        console.log(`User arrived with referral code: ${refCode}. Queueing click reward.`);
+        localStorage.setItem(REFERRER_REWARD_PENDING_KEY, '1'); // 1 for the click
     }
   }, [searchParams]);
 
@@ -54,9 +53,11 @@ export default function SignupPage() {
 
       const refCode = searchParams.get('ref');
       if (refCode) {
-          console.log(`User signed up with referral code: ${refCode}. Rewarding referrer.`);
-          // This is also where a backend call would happen to credit the referrer.
-          // Since we can't, we'll just log it.
+          console.log(`User signed up with referral code: ${refCode}. Queueing signup reward for referrer.`);
+          // We add the signup reward to the pending reward.
+          const currentReward = parseFloat(localStorage.getItem(REFERRER_REWARD_PENDING_KEY) || '0');
+          const newTotalReward = currentReward + 5; // 5 for the signup
+          localStorage.setItem(REFERRER_REWARD_PENDING_KEY, String(newTotalReward));
       }
       router.push("/");
     } else {

@@ -29,6 +29,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const USER_STORAGE_KEY = "app_user";
 const BALANCE_STORAGE_KEY = "app_balance";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
+const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -41,15 +42,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
       if (storedUser) {
-        setUser(JSON.parse(storedUser));
-      }
-      const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-      if (storedBalance) {
-        setBalance(parseFloat(storedBalance));
-      }
-      const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
-      if (storedReferralStats) {
-        setReferralStats(JSON.parse(storedReferralStats));
+        const currentUser = JSON.parse(storedUser);
+        setUser(currentUser);
+      
+        const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
+        if (storedBalance) {
+          setBalance(parseFloat(storedBalance));
+        } else {
+            const initialBalance = 0;
+            setBalance(initialBalance);
+            localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
+        }
+  
+        const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
+        if (storedReferralStats) {
+          setReferralStats(JSON.parse(storedReferralStats));
+        } else {
+            const initialStats = { clicks: 0, signups: 0 };
+            setReferralStats(initialStats);
+            localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+        }
+        
+        // Check if there's a pending reward for this user (as a referrer)
+        const pendingReward = localStorage.getItem(REFERRER_REWARD_PENDING_KEY);
+        if(pendingReward) {
+            const rewardAmount = parseFloat(pendingReward);
+            if (!isNaN(rewardAmount)) {
+                updateBalance(rewardAmount);
+            }
+            localStorage.removeItem(REFERRER_REWARD_PENDING_KEY);
+        }
       }
     } catch (error) {
       console.error("Failed to parse data from localStorage", error);
@@ -63,16 +85,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = (userData: User) => {
     setUser(userData);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
-    // Initialize balance and stats for new users, or load existing.
-    if (!localStorage.getItem(BALANCE_STORAGE_KEY)) {
-        const initialBalance = 0;
-        setBalance(initialBalance);
-        localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
+    
+    // Load existing data or initialize for new user
+    const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
+    setBalance(storedBalance ? parseFloat(storedBalance) : 0);
+
+    const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
+    setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
+
+    if (!storedBalance) {
+        localStorage.setItem(BALANCE_STORAGE_KEY, '0');
     }
-     if (!localStorage.getItem(REFERRAL_STATS_STORAGE_KEY)) {
-        const initialStats = { clicks: 0, signups: 0 };
-        setReferralStats(initialStats);
-        localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+     if (!storedReferralStats) {
+        localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify({ clicks: 0, signups: 0 }));
     }
   };
 
@@ -94,6 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const incrementReferralClicks = () => {
+    // This is a placeholder for a backend call.
+    // For now, we assume the referrer is the currently logged-in user.
+    // In a real app, you'd pass the referrer's ID.
     updateBalance(1); // 1 Taka per click
     setReferralStats(prevStats => {
         const newStats = { ...prevStats, clicks: prevStats.clicks + 1 };
@@ -103,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const incrementReferralSignups = () => {
+      // This is also a placeholder for a backend call.
       updateBalance(5); // 5 Taka per signup
       setReferralStats(prevStats => {
           const newStats = { ...prevStats, signups: prevStats.signups + 1 };
