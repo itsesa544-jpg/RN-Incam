@@ -22,11 +22,15 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { Copy, ArrowLeft } from "lucide-react";
+import { Copy, ArrowLeft, History } from "lucide-react";
+import Link from "next/link";
 
 type DepositStep = "form" | "instructions" | "pending";
 
-const BIKASH_NUMBER = "01753567152";
+const PAYMENT_NUMBERS: { [key: string]: string } = {
+    "bKash": "01753567152",
+    "Nagad": "01792157184",
+}
 
 export default function DepositPage() {
   const [step, setStep] = useState<DepositStep>("form");
@@ -105,6 +109,8 @@ export default function DepositPage() {
     handleReset();
   }
 
+  const agentNumber = PAYMENT_NUMBERS[method] || "";
+
   if (step === "instructions") {
     return (
       <div className="flex flex-col gap-8">
@@ -123,8 +129,8 @@ export default function DepositPage() {
             <div className="grid gap-2">
               <Label>Send to this {method} Number:</Label>
               <div className="flex items-center space-x-2">
-                <Input type="text" value={BIKASH_NUMBER} readOnly className="font-mono bg-muted" />
-                <Button variant="outline" size="icon" onClick={() => copyToClipboard(BIKASH_NUMBER)}>
+                <Input type="text" value={agentNumber} readOnly className="font-mono bg-muted" />
+                <Button variant="outline" size="icon" onClick={() => copyToClipboard(agentNumber)}>
                     <Copy className="h-4 w-4" />
                 </Button>
               </div>
@@ -194,7 +200,15 @@ export default function DepositPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-3xl font-bold">Deposit Funds</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold">Deposit Funds</h1>
+        <Link href="/deposit/history" passHref>
+          <Button variant="outline">
+            <History className="mr-2 h-4 w-4" />
+            View Deposit History
+          </Button>
+        </Link>
+      </div>
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Step 1: Enter Amount</CardTitle>
@@ -222,7 +236,7 @@ export default function DepositPage() {
               <SelectContent>
                 <SelectItem value="bKash">bKash</SelectItem>
                 <SelectItem value="Nagad">Nagad</SelectItem>
-                <SelectItem value="Rocket">Rocket</SelectItem>
+                <SelectItem value="Rocket" disabled>Rocket</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -236,5 +250,3 @@ export default function DepositPage() {
     </div>
   );
 }
-
-    
