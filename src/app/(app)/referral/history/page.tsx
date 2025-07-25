@@ -1,0 +1,75 @@
+
+"use client";
+
+import { useAuth } from "@/context/auth-context";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Users, MousePointerClick, Award } from "lucide-react";
+
+export default function ReferralHistoryPage() {
+  const { referralStats, balance } = useAuth();
+  
+  const earningsFromClicks = referralStats.clicks * 1;
+  const earningsFromSignups = referralStats.signups * 5;
+  const totalEarnings = earningsFromClicks + earningsFromSignups;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold">Referral History</h1>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Referrals</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">{referralStats.signups}</div>
+                <p className="text-xs text-muted-foreground">
+                    users joined from your link
+                </p>
+            </CardContent>
+        </Card>
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Link Clicks</CardTitle>
+                <MousePointerClick className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">{referralStats.clicks}</div>
+                <p className="text-xs text-muted-foreground">
+                    total clicks on your referral link
+                </p>
+            </CardContent>
+        </Card>
+         <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Earnings</CardTitle>
+                <Award className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">৳{totalEarnings.toFixed(2)}</div>
+                <p className="text-xs text-muted-foreground">
+                    ৳{earningsFromClicks} from clicks + ৳{earningsFromSignups} from signups
+                </p>
+            </CardContent>
+        </Card>
+      </div>
+
+      <Card className="mt-4">
+        <CardHeader>
+            <CardTitle>How Rewards Work</CardTitle>
+            <CardDescription>
+                You earn rewards when people interact with your referral link.
+            </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+            <p>✅ <span className="font-semibold">৳1.00</span> for every click on your referral link.</p>
+            <p>✅ <span className="font-semibold">৳5.00</span> for every user who signs up using your link.</p>
+            <p className="text-sm text-muted-foreground pt-2">Rewards are added to your main balance automatically. Keep sharing!</p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

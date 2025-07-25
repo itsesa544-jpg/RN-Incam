@@ -26,6 +26,9 @@ export function SidebarNav() {
   const pathname = usePathname();
 
   const isActive = (href: string) => {
+    if (href === '/referral') {
+        return pathname.startsWith('/referral');
+    }
     return pathname === href;
   };
 

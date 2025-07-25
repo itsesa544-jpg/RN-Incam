@@ -12,7 +12,7 @@ import React, { useMemo, useState, useRef } from "react";
 import Link from "next/link";
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, balance } = useAuth();
   const { toast } = useToast();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -107,7 +107,7 @@ export default function ProfilePage() {
       <Card className="w-full max-w-md text-center">
         <CardHeader>
             <CardDescription>Current Balance</CardDescription>
-            <CardTitle className="text-4xl text-primary">৳750.90</CardTitle>
+            <CardTitle className="text-4xl text-primary">৳{balance.toFixed(2)}</CardTitle>
         </CardHeader>
       </Card>
       
@@ -131,7 +131,7 @@ export default function ProfilePage() {
                     <Share2 className="h-4 w-4" />
                 </Button>
             </div>
-            <Link href="#" className="text-sm font-medium text-primary hover:underline">
+            <Link href="/referral/history" className="text-sm font-medium text-primary hover:underline">
                 View Referral History →
             </Link>
         </CardContent>

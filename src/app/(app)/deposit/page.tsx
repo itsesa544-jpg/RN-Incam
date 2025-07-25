@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,15 +20,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 
 export default function DepositPage() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
+  const { updateBalance } = useAuth();
+  const { toast } = useToast();
 
   const handleDeposit = () => {
-    // Handle deposit logic here
-    alert(`Depositing ${amount} via ${method}`);
+    const depositAmount = parseFloat(amount);
+    if (!isNaN(depositAmount) && depositAmount > 0) {
+      updateBalance(depositAmount);
+      toast({
+        title: "Deposit Successful",
+        description: `Successfully deposited ৳${depositAmount.toFixed(2)} via ${method}.`,
+      });
+      setAmount("");
+      setMethod("");
+    } else {
+        toast({
+            variant: "destructive",
+            title: "Invalid Amount",
+            description: "Please enter a valid positive number for the amount.",
+        });
+    }
   };
 
   return (
@@ -58,10 +76,10 @@ export default function DepositPage() {
                 <SelectValue placeholder="Select method" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="bkash">bKash</SelectItem>
-                <SelectItem value="nagad">Nagad</SelectItem>
-                <SelectItem value="rocket">Rocket</SelectItem>
-                <SelectItem value="bank">Bank Transfer</SelectItem>
+                <SelectItem value="bKash">bKash</SelectItem>
+                <SelectItem value="Nagad">Nagad</SelectItem>
+                <SelectItem value="Rocket">Rocket</SelectItem>
+                <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
               </SelectContent>
             </Select>
           </div>

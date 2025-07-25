@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/auth-context";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 
 export default function SignupPage() {
@@ -22,20 +22,42 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const { user, login } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
     if (user) {
       router.push("/");
     }
   }, [user, router]);
+  
+  useEffect(() => {
+    const refCode = searchParams.get('ref');
+    if (refCode) {
+        // In a real app, you would have a backend to validate this ref code
+        // and credit the referrer. For now, we'll just simulate the click reward.
+        // We can't credit the signup reward until the user actually signs up.
+        console.log(`User arrived with referral code: ${refCode}. Simulating click reward for referrer.`);
+        
+        // This is tricky. We can't easily credit the original user without a backend.
+        // This is a placeholder for where that logic would go.
+        // For the prototype, we can't implement this part fully on the client.
+        // Let's pretend the click was registered.
+    }
+  }, [searchParams]);
 
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
-    // This is a mock signup. In a real app, you'd call an API.
     if (identifier && password) {
       // For this prototype, signup immediately logs the user in.
       login({ identifier });
+
+      const refCode = searchParams.get('ref');
+      if (refCode) {
+          console.log(`User signed up with referral code: ${refCode}. Rewarding referrer.`);
+          // This is also where a backend call would happen to credit the referrer.
+          // Since we can't, we'll just log it.
+      }
       router.push("/");
     } else {
       alert("Please enter email/phone and password.");
