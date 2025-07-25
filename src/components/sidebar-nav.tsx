@@ -11,10 +11,14 @@ import {
 import {
   LayoutDashboard,
   User,
+  Banknote,
+  Share2,
 } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/deposit", label: "Deposit", icon: Banknote },
+  { href: "/referral", label: "Referral", icon: Share2 },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
@@ -29,7 +33,7 @@ export function SidebarNav() {
     <SidebarMenu>
       {navItems.map((item) => (
         <SidebarMenuItem key={item.href}>
-          <Link href={item.href} passHref>
+          <Link href={item.href}>
             <SidebarMenuButton
               asChild
               isActive={isActive(item.href)}
