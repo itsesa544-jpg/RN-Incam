@@ -16,8 +16,8 @@ const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase
 const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
   id: i + 1,
   name: `Company ${i + 1}`,
-  price: Math.random() * 500 + 50,
-  change: (Math.random() - 0.5) * 10,
+  price: Math.random() * 7 + 3, // Initial price between 3 and 10
+  change: (Math.random() - 0.5) * 0.5,
   earning: Math.random() * 1, // Individual earning potential
 }));
 
@@ -36,16 +36,21 @@ export default function HomePage() {
   });
 
   useEffect(() => {
+    let storedEndTime = 0;
+    if (typeof window !== 'undefined') {
+        storedEndTime = parseInt(localStorage.getItem('countdownEndTime') || '0');
+    }
+    
     const now = new Date().getTime();
     
-    // Check if end time is already set
-    const storedEndTime = localStorage.getItem('countdownEndTime');
-    if (storedEndTime && parseInt(storedEndTime) > now) {
-      countdownState.current.endTime = parseInt(storedEndTime);
+    if (storedEndTime > now) {
+      countdownState.current.endTime = storedEndTime;
     } else {
       const newEndTime = now + TOTAL_DURATION * 1000;
       countdownState.current.endTime = newEndTime;
-      localStorage.setItem('countdownEndTime', newEndTime.toString());
+      if (typeof window !== 'undefined') {
+          localStorage.setItem('countdownEndTime', newEndTime.toString());
+      }
     }
     
     const updateTimers = () => {
@@ -54,12 +59,13 @@ export default function HomePage() {
 
       if (distance < 0) {
         if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
-        // Reset for the next 24-hour cycle
+        
         const newEndTime = new Date().getTime() + TOTAL_DURATION * 1000;
         countdownState.current.endTime = newEndTime;
-        localStorage.setItem('countdownEndTime', newEndTime.toString());
+         if (typeof window !== 'undefined') {
+            localStorage.setItem('countdownEndTime', newEndTime.toString());
+         }
         
-        // For demonstration, we just reset the timer and earnings display
         setTimeLeft("24:00:00");
         setPotentialEarning(0);
       } else {
@@ -84,24 +90,34 @@ export default function HomePage() {
       }
     };
     
-    updateTimers(); // Initial call
+    updateTimers(); 
     countdownState.current.intervalId = setInterval(updateTimers, 1000);
     
     countdownState.current.marketIntervalId = setInterval(() => {
         setCompanies(prevCompanies => 
             prevCompanies.map(c => {
-                const change = (Math.random() - 0.5) * 5; // smaller fluctuation
-                const newPrice = Math.max(10, c.price + change);
-                return { ...c, price: newPrice, change: newPrice - c.price };
+                // Fluctuation logic: small random change
+                const fluctuation = (Math.random() - 0.5) * 0.25; // smaller, more frequent changes
+                let newPrice = c.price + fluctuation;
+
+                // Clamp the price between a realistic min (e.g., 2) and max (10)
+                if (newPrice > 10) {
+                    newPrice = 10 - (Math.random() * 0.1); // if it hits max, bring it down slightly
+                } else if (newPrice < 2) {
+                    newPrice = 2 + (Math.random() * 0.1); // if it hits min, bring it up slightly
+                }
+
+                const change = newPrice - c.price;
+                return { ...c, price: newPrice, change: change };
             })
         );
-    }, 3000); // Update prices every 3 seconds
+    }, 3000); 
 
     return () => {
         if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
         if (countdownState.current.marketIntervalId) clearInterval(countdownState.current.marketIntervalId);
     };
-  }, [balance]); // Rerun when balance changes
+  }, [balance]); 
 
   return (
     <div className="flex flex-col gap-8">
