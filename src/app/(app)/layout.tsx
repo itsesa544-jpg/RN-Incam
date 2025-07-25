@@ -17,28 +17,29 @@ import {
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toaster";
 import Link from "next/link";
-import { Home, ListOrdered, PlusCircle, History, User } from "lucide-react";
+import { Home, Share2, PlusCircle, TrendingUp, User } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const bottomNavItems = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/orders", label: "Orders", icon: ListOrdered },
-    { href: "/deposit", label: "Add Fund", icon: PlusCircle },
-    { href: "/recharge", label: "Recharge", icon: History },
+    { href: "/referral", label: "Referral", icon: Share2 },
+    { href: "/deposit", label: "Deposit", icon: PlusCircle },
+    { href: "/#company-shares", label: "Shares", icon: TrendingUp },
     { href: "/profile", label: "Profile", icon: User },
 ]
 
 
 function BottomNavBar() {
     const pathname = usePathname();
-    const isActive = (href: string) => pathname === href;
+    const isActive = (href: string) => pathname === href || (href.includes('/#') && pathname === '/');
+
 
     return (
         <div className="fixed bottom-0 left-0 z-50 w-full h-16 bg-background border-t md:hidden">
             <div className="grid h-full max-w-lg grid-cols-5 mx-auto font-medium">
                 {bottomNavItems.map(item => (
-                    <Link key={item.href} href={item.href} className={cn("inline-flex flex-col items-center justify-center px-5 hover:bg-accent group", isActive(item.href) ? "text-primary" : "text-muted-foreground")}>
+                    <Link key={item.label} href={item.href} className={cn("inline-flex flex-col items-center justify-center px-5 hover:bg-accent group", isActive(item.href) ? "text-primary" : "text-muted-foreground")}>
                         <item.icon className="w-5 h-5 mb-1" />
                         <span className="text-xs">{item.label}</span>
                     </Link>

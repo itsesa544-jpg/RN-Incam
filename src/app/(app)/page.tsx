@@ -1,11 +1,9 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ArrowDown, ArrowUp, Banknote, Share2, TrendingUp } from "lucide-react";
-import Link from "next/link";
+import { ArrowDown, ArrowUp, TrendingUp } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
@@ -19,25 +17,41 @@ const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
   change: (Math.random() - 0.5) * 10,
 }));
 
-
 export default function HomePage() {
-  const [timeLeft, setTimeLeft] = useState("");
+  const [timeLeft, setTimeLeft] = useState("00:00:00");
   const [amount, setAmount] = useState(INITIAL_AMOUNT);
   const [companies, setCompanies] = useState(initialCompanies);
 
-  useEffect(() => {
-    const countDownDate = new Date(
-      new Date().getTime() + TOTAL_DURATION * 1000
-    ).getTime();
+  const countdownState = useRef({
+    endTime: 0,
+    intervalId: null as NodeJS.Timeout | null,
+    marketIntervalId: null as NodeJS.Timeout | null,
+  });
 
-    const interval = setInterval(() => {
-      const now = new Date().getTime();
-      const distance = countDownDate - now;
+  useEffect(() => {
+    const now = new Date().getTime();
+    
+    // Check if end time is already set
+    const storedEndTime = localStorage.getItem('countdownEndTime');
+    if (storedEndTime && parseInt(storedEndTime) > now) {
+      countdownState.current.endTime = parseInt(storedEndTime);
+    } else {
+      const newEndTime = now + TOTAL_DURATION * 1000;
+      countdownState.current.endTime = newEndTime;
+      localStorage.setItem('countdownEndTime', newEndTime.toString());
+      localStorage.setItem('countdownInitialAmount', INITIAL_AMOUNT.toString());
+    }
+    
+    const initialAmountFromStorage = parseFloat(localStorage.getItem('countdownInitialAmount') || '100');
+
+    const updateTimers = () => {
+      const currentTime = new Date().getTime();
+      const distance = countdownState.current.endTime - currentTime;
 
       if (distance < 0) {
-        clearInterval(interval);
+        if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
         setTimeLeft("00:00:00");
-        setAmount(INITIAL_AMOUNT + DAILY_INCREASE);
+        setAmount(initialAmountFromStorage + DAILY_INCREASE);
       } else {
         const hours = Math.floor(distance / (1000 * 60 * 60));
         const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
@@ -53,11 +67,14 @@ export default function HomePage() {
         
         const elapsedSeconds = TOTAL_DURATION - Math.floor(distance / 1000);
         const addedAmount = (elapsedSeconds / TOTAL_DURATION) * DAILY_INCREASE;
-        setAmount(INITIAL_AMOUNT + addedAmount);
+        setAmount(initialAmountFromStorage + addedAmount);
       }
-    }, 1000);
+    };
     
-    const marketInterval = setInterval(() => {
+    updateTimers(); // Initial call
+    countdownState.current.intervalId = setInterval(updateTimers, 1000);
+    
+    countdownState.current.marketIntervalId = setInterval(() => {
         setCompanies(prevCompanies => 
             prevCompanies.map(c => {
                 const change = (Math.random() - 0.5) * 5; // smaller fluctuation
@@ -68,8 +85,8 @@ export default function HomePage() {
     }, 3000); // Update prices every 3 seconds
 
     return () => {
-        clearInterval(interval);
-        clearInterval(marketInterval);
+        if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
+        if (countdownState.current.marketIntervalId) clearInterval(countdownState.current.marketIntervalId);
     };
   }, []);
 
@@ -90,31 +107,6 @@ export default function HomePage() {
                     ৳{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
             </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Link href="/deposit">
-                <Card className="hover:bg-accent hover:border-primary transition-all cursor-pointer">
-                    <CardHeader className="flex flex-row items-center justify-between">
-                        <CardTitle>Deposit</CardTitle>
-                        <Banknote className="h-6 w-6 text-primary" />
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-muted-foreground">Click here to add funds to your account.</p>
-                    </CardContent>
-                </Card>
-            </Link>
-            <Link href="/referral">
-                <Card className="hover:bg-accent hover:border-primary transition-all cursor-pointer">
-                    <CardHeader className="flex flex-row items-center justify-between">
-                        <CardTitle>Refer a Friend</CardTitle>
-                        <Share2 className="h-6 w-6 text-primary" />
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-muted-foreground">Share your referral link and earn rewards.</p>
-                    </CardContent>
-                </Card>
-            </Link>
         </div>
 
         <Card>
