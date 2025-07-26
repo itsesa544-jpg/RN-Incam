@@ -14,11 +14,13 @@ import {
   Banknote,
   Share2,
   DollarSign,
+  LandPlot,
 } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/deposit", label: "Deposit", icon: Banknote },
+  { href: "/withdraw", label: "Withdraw", icon: LandPlot },
   { href: "/referral", label: "Referral", icon: Share2 },
   { href: "/earnings", label: "Earnings", icon: DollarSign },
   { href: "/profile", label: "Profile", icon: User },

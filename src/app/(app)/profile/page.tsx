@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { User, Camera, Copy, Share2, ArrowDown, ArrowUp, Briefcase } from "lucide-react";
+import { User, Camera, Copy, Share2, ArrowDown, ArrowUp, Briefcase, LandPlot, Banknote } from "lucide-react";
 import React, { useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -126,6 +126,34 @@ export default function ProfilePage() {
         </CardHeader>
       </Card>
       
+        <div className="grid grid-cols-2 gap-4 w-full max-w-md">
+            <Link href="/deposit" passHref className="w-full">
+                <Card className="hover:bg-accent cursor-pointer h-full">
+                    <CardHeader>
+                        <div className="flex items-center gap-2">
+                            <div className="bg-primary/10 p-2 rounded-lg">
+                                <Banknote className="h-5 w-5 text-primary"/>
+                            </div>
+                            <CardTitle className="text-lg">Deposit</CardTitle>
+                        </div>
+                    </CardHeader>
+                </Card>
+            </Link>
+             <Link href="/withdraw" passHref className="w-full">
+                <Card className="hover:bg-accent cursor-pointer h-full">
+                    <CardHeader>
+                        <div className="flex items-center gap-2">
+                             <div className="bg-primary/10 p-2 rounded-lg">
+                                <LandPlot className="h-5 w-5 text-primary"/>
+                            </div>
+                            <CardTitle className="text-lg">Withdraw</CardTitle>
+                        </div>
+                    </CardHeader>
+                </Card>
+            </Link>
+        </div>
+
+
       <Card className="w-full max-w-md">
         <CardHeader>
             <div className="flex items-center gap-2">
@@ -218,5 +246,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
