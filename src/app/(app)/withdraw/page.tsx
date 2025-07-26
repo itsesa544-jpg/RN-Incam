@@ -33,7 +33,6 @@ export default function WithdrawPage() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
-  const [password, setPassword] = useState("");
   const [isPending, setIsPending] = useState(false);
   const { toast } = useToast();
 
@@ -56,10 +55,6 @@ export default function WithdrawPage() {
       toast({ variant: "destructive", title: "Account Number Required", description: "Please enter your account number." });
       return;
     }
-     if (!password) {
-      toast({ variant: "destructive", title: "Password Required", description: "Please enter your password for verification." });
-      return;
-    }
 
     // Deduct from balance
     updateBalance(-withdrawAmount);
@@ -77,7 +72,6 @@ export default function WithdrawPage() {
     setAmount("");
     setMethod("");
     setAccountNumber("");
-    setPassword("");
     setIsPending(false);
   }
 
@@ -181,19 +175,9 @@ export default function WithdrawPage() {
               onChange={(e) => setAmount(e.target.value)}
             />
           </div>
-           <div className="grid gap-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
         </CardContent>
         <CardFooter>
-          <Button className="w-full" onClick={handleWithdraw} disabled={!amount || !method || !accountNumber || !password}>
+          <Button className="w-full" onClick={handleWithdraw} disabled={!amount || !method || !accountNumber}>
             Request Withdrawal
           </Button>
         </CardFooter>
