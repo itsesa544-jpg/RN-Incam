@@ -8,6 +8,23 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { useAuth, DepositRequest } from '@/context/auth-context';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Check, X } from 'lucide-react';
+
+const BkashIcon = () => (
+    <svg width="24" height="24" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#e2136e" d="M465.48 226.71L322.9 84.12c-17.05-17.05-39.6-26.63-63.61-26.62-49.98 0-90.58 40.6-90.58 90.58v207.23h-1.5c-4.22 0-7.63 3.42-7.63 7.63v1.5c0 4.22 3.42 7.63 7.63 7.63h1.5v15.26c0 4.21 3.42 7.63 7.63 7.63h30.52c4.21 0 7.63-3.42 7.63-7.63v-15.26h15.26c4.21 0 7.63-3.42 7.63-7.63v-30.52c0-4.21-3.42-7.63-7.63-7.63h-15.26v-15.25c0-4.21-3.42-7.63-7.63-7.63h-30.52c-4.21 0-7.63 3.42-7.63 7.63v15.25h-1.5V148.08c0-33.4 27.2-60.6 60.6-60.6s60.6 27.2 60.6 60.6v207.23h-30.52c-4.21 0-7.63 3.42-7.63 7.63v1.5c0 4.22 3.42 7.63 7.63 7.63h30.52v15.26c0 4.21 3.42 7.63 7.63 7.63h30.52c4.21 0 7.63-3.42 7.63-7.63v-15.26h15.26c4.21 0 7.63-3.42 7.63-7.63v-30.52c0-4.21-3.42-7.63-7.63-7.63h-15.26v-15.25c0-4.21-3.42-7.63-7.63-7.63h-30.52c-4.21 0-7.63 3.42-7.63 7.63v15.25h-1.5V148.08c0-49.98-40.6-90.58-90.58-90.58-24.01 0-46.56 9.58-63.61 26.62L46.52 285.29c-33.15 33.15-33.15 87.03 0 120.18l142.58 142.58c17.05 17.05 39.6 26.63 63.61 26.62 49.98 0 90.58-40.6 90.58-90.58v-1.5h1.5c4.22 0 7.63-3.42 7.63-7.63v-1.5c0-4.22-3.42-7.63-7.63-7.63h-1.5v-15.26c0-4.21-3.42-7.63-7.63-7.63h-30.52c-4.21 0-7.63 3.42-7.63 7.63v15.26h-15.26c-4.21 0-7.63 3.42-7.63 7.63v30.52c0 4.21 3.42 7.63 7.63 7.63h15.26v15.25c0 4.21 3.42 7.63 7.63 7.63h30.52c4.21 0 7.63-3.42 7.63 7.63v-15.25h1.5v1.5c0 33.4 27.2 60.6 60.6 60.6 23.39 0 45.4-9.27 61.8-25.67l144.38-144.38c32.25-32.24 32.25-84.57 0-116.82z"/>
+    </svg>
+);
+
+const NagadIcon = () => (
+    <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0z" fill="#f58220"/>
+        <path d="M12.012 3.93c-4.303 0-7.85 3.46-7.85 7.728 0 4.27 3.547 7.73 7.85 7.73 4.304 0 7.85-3.46 7.85-7.73 0-4.268-3.546-7.728-7.85-7.728zm-3.084 4.54h6.168c.27 0 .49.22.49.49v1.22c0 .27-.22.49-.49.49h-2.146v.49c0 .27-.22.49-.49.49h-1.22c-.27 0-.49-.22-.49-.49v-.49H8.928c-.27 0-.49-.22-.49-.49V8.96c0-.27.22-.49.49-.49zm1.47 4.144h3.228c.27 0 .49.22.49.49v1.22c0 .27-.22.49-.49.49h-3.228c-.27 0-.49-.22-.49-.49v-1.22c0-.27.22-.49.49-.49z" fill="#fff"/>
+    </svg>
+);
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -15,9 +32,10 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const { toast } = useToast();
   const router = useRouter();
+  const { depositRequests, handleDepositRequest } = useAuth();
+  
+  const pendingRequests = depositRequests.filter(req => req.status === 'pending');
 
-  // This is a simple check. In a real app, this would be an API call.
-  // We use sessionStorage to keep the user logged in during the session.
   React.useEffect(() => {
     if (sessionStorage.getItem('adminAuthenticated') === 'true') {
       setIsAuthenticated(true);
@@ -38,7 +56,7 @@ export default function AdminPage() {
   const handleLogout = () => {
     setIsAuthenticated(false);
     sessionStorage.removeItem('adminAuthenticated');
-    router.push('/'); // Redirect to home on logout
+    router.push('/');
   };
 
   if (!isAuthenticated) {
@@ -91,16 +109,54 @@ export default function AdminPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Welcome, Admin!</CardTitle>
+          <CardTitle>Pending Deposit Requests</CardTitle>
           <CardDescription>
-            This is your secret dashboard. All user activities will be shown here in the future.
+            Review and approve or reject user deposit requests.
           </CardDescription>
         </CardHeader>
         <CardContent>
-           <div className="text-center py-20 text-muted-foreground">
-                <p>Dashboard is currently empty.</p>
-                <p>Future features will display user statistics and activities here.</p>
-           </div>
+           {pendingRequests.length > 0 ? (
+             <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>User ID</TableHead>
+                        <TableHead>Amount</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead>Trx ID</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {pendingRequests.map((req) => (
+                        <TableRow key={req.id}>
+                            <TableCell className="font-mono">{req.userId}</TableCell>
+                            <TableCell className="font-medium">৳{req.amount.toFixed(2)}</TableCell>
+                            <TableCell>
+                                <div className="flex items-center gap-2">
+                                    {req.method === 'bKash' ? <BkashIcon /> : <NagadIcon />}
+                                    {req.method}
+                                </div>
+                            </TableCell>
+                            <TableCell className="font-mono">{req.transactionId}</TableCell>
+                            <TableCell>{new Date(req.date).toLocaleString()}</TableCell>
+                            <TableCell className="text-right space-x-2">
+                                <Button variant="ghost" size="icon" className="bg-green-500/10 hover:bg-green-500/20" onClick={() => handleDepositRequest(req.id, 'approved')}>
+                                    <Check className="h-4 w-4 text-green-500" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="bg-red-500/10 hover:bg-red-500/20" onClick={() => handleDepositRequest(req.id, 'rejected')}>
+                                    <X className="h-4 w-4 text-red-500" />
+                                </Button>
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+             </Table>
+           ) : (
+             <div className="text-center py-20 text-muted-foreground">
+                <p>No pending deposit requests.</p>
+             </div>
+           )}
         </CardContent>
       </Card>
     </div>

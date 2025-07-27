@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { Copy, ArrowLeft, History, Ban } from "lucide-react";
+import { Copy, ArrowLeft, History, Ban, Terminal } from "lucide-react";
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -37,7 +37,7 @@ export default function DepositPage() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [transactionId, setTransactionId] = useState("");
-  const { updateBalance, accountMode } = useAuth();
+  const { accountMode, addDepositRequest } = useAuth();
   const { toast } = useToast();
 
   const handleProceed = () => {
@@ -79,8 +79,13 @@ export default function DepositPage() {
         });
         return;
     }
-    // In a real app, you would send this to a backend for verification.
-    // Here, we'll just move to the pending state.
+    
+    addDepositRequest({
+      amount: parseFloat(amount),
+      method,
+      transactionId,
+    });
+    
     setStep("pending");
      toast({
         title: "Deposit Request Submitted",
@@ -94,18 +99,6 @@ export default function DepositPage() {
     setTransactionId("");
     setStep("form");
   };
-  
-  // This is a mock function to simulate admin approval.
-  // In a real app, this would be triggered by a push notification or polling.
-  const simulateAdminApproval = () => {
-    const depositAmount = parseFloat(amount);
-    updateBalance(depositAmount);
-    toast({
-        title: "Deposit Successful!",
-        description: `Your deposit of ৳${amount} has been approved and added to your balance.`,
-    });
-    handleReset();
-  }
 
   const agentNumber = method === 'bKash' ? agentNumberBkash : agentNumberNagad;
   
@@ -175,12 +168,16 @@ export default function DepositPage() {
       return (
          <div className="flex flex-col gap-8 items-center text-center">
             <h1 className="text-3xl font-bold">Deposit Pending</h1>
+            <Alert>
+                <Terminal className="h-4 w-4" />
+                <AlertTitle>Awaiting Approval!</AlertTitle>
+                <AlertDescription>
+                    Your request has been submitted and is awaiting admin approval. You can check the status in your Deposit History.
+                </AlertDescription>
+            </Alert>
             <Card className="w-full max-w-md">
                 <CardHeader>
-                     <CardTitle>Awaiting Approval</CardTitle>
-                     <CardDescription>
-                        We have received your deposit request. It is now being reviewed.
-                     </CardDescription>
+                     <CardTitle>Request Details</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div>
@@ -201,9 +198,11 @@ export default function DepositPage() {
                 </CardContent>
                 <CardFooter className="flex-col gap-4">
                     <Button className="w-full" onClick={handleReset}>Make Another Deposit</Button>
-                    <Button className="w-full" variant="secondary" onClick={simulateAdminApproval}>
-                        (For Demo) Simulate Admin Approval
-                    </Button>
+                     <Link href="/deposit/history" passHref className="w-full">
+                        <Button variant="outline" className="w-full">
+                            View History
+                        </Button>
+                    </Link>
                 </CardFooter>
             </Card>
          </div>

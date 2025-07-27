@@ -5,7 +5,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useRe
 import { useToast } from "@/hooks/use-toast";
 
 interface User {
-  identifier: string; // email or phone
+  identifier: string;
 }
 
 interface ReferralStats {
@@ -29,22 +29,34 @@ export interface Asset {
     favorite: boolean;
 }
 
+export interface DepositRequest {
+  id: string;
+  userId: string;
+  userIdentifier: string;
+  amount: number;
+  method: string;
+  transactionId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  date: string;
+}
+
 type AccountMode = 'real' | 'demo';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  balance: number; // This will be the currently active balance
+  balance: number; 
   realBalance: number;
   demoBalance: number;
   userId: string;
   avatarUrl: string | null;
   referralStats: ReferralStats;
   assets: Asset[];
-  investments: Investment[]; // This will be the currently active investments
+  investments: Investment[]; 
   totalInvested: number;
   dailyProfit: number;
   accountMode: AccountMode;
+  depositRequests: DepositRequest[];
   setAccountMode: (mode: AccountMode) => void;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
@@ -54,6 +66,8 @@ interface AuthContextType {
   updateAvatar: (url: string) => void;
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
+  addDepositRequest: (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
+  handleDepositRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -64,12 +78,11 @@ const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const ASSETS_STORAGE_KEY = "app_assets";
 const ACCOUNT_MODE_KEY = "app_account_mode";
+const DEPOSIT_REQUESTS_KEY = "app_deposit_requests";
 
-// Keys for real account data
 const REAL_BALANCE_KEY = "app_real_balance";
 const REAL_INVESTMENTS_KEY = "app_real_investments";
 
-// Keys for demo account data
 const DEMO_BALANCE_KEY = "app_demo_balance";
 const DEMO_INVESTMENTS_KEY = "app_demo_investments";
 
@@ -142,7 +155,6 @@ const generateInitialAssets = (): Asset[] => {
     return assets;
 };
 
-// Function to generate a random 6-digit string
 const generateUserId = () => {
     return Math.floor(100000 + Math.random() * 900000).toString();
 };
@@ -155,51 +167,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [accountMode, setAccountModeState] = useState<AccountMode>('real');
   
-  // Real account state
   const [realBalance, setRealBalance] = useState<number>(0);
   const [realInvestments, setRealInvestments] = useState<Investment[]>([]);
 
-  // Demo account state
   const [demoBalance, setDemoBalance] = useState<number>(10000);
   const [demoInvestments, setDemoInvestments] = useState<Investment[]>([]);
 
-  // Shared state
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Derived state based on account mode
   const balance = accountMode === 'real' ? realBalance : demoBalance;
   const investments = accountMode === 'real' ? realInvestments : demoInvestments;
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
   const dailyProfit = totalInvested * 0.10;
 
   useEffect(() => {
-    // Check for user, balance and other data in localStorage on initial load
     try {
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
       if (storedUser) {
-        setUser(JSON.parse(storedUser));
+        const parsedUser = JSON.parse(storedUser);
+        setUser(parsedUser);
         setUserId(localStorage.getItem(USER_ID_STORAGE_KEY) || "");
-        
-        // Load account mode
         const storedMode = localStorage.getItem(ACCOUNT_MODE_KEY) as AccountMode | null;
         setAccountModeState(storedMode || 'real');
         
-        // Load real data
         setRealBalance(parseFloat(localStorage.getItem(REAL_BALANCE_KEY) || "0"));
         setRealInvestments(JSON.parse(localStorage.getItem(REAL_INVESTMENTS_KEY) || "[]"));
 
-        // Load demo data
         setDemoBalance(parseFloat(localStorage.getItem(DEMO_BALANCE_KEY) || "10000"));
         setDemoInvestments(JSON.parse(localStorage.getItem(DEMO_INVESTMENTS_KEY) || "[]"));
 
-        // Load shared data
         setAvatarUrl(localStorage.getItem(AVATAR_STORAGE_KEY));
         setReferralStats(JSON.parse(localStorage.getItem(REFERRAL_STATS_STORAGE_KEY) || '{"clicks": 0, "signups": 0}'));
         setAssets(JSON.parse(localStorage.getItem(ASSETS_STORAGE_KEY) || "[]"));
+        setDepositRequests(JSON.parse(localStorage.getItem(DEPOSIT_REQUESTS_KEY) || "[]"));
         
       } else {
          const initialAssets = generateInitialAssets();
@@ -214,7 +219,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
-  // Effect for market simulation
   useEffect(() => {
     marketIntervalRef.current = setInterval(() => {
         setAssets(prevAssets => {
@@ -254,14 +258,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setReferralStats(initialStats);
     setAssets(initialAssets);
     
-    // Reset both accounts
     setRealBalance(initialRealBalance);
     setRealInvestments([]);
     setDemoBalance(initialDemoBalance);
     setDemoInvestments([]);
     setAccountMode('real');
+    setDepositRequests([]);
 
-    // Save to localStorage
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     localStorage.setItem(USER_ID_STORAGE_KEY, newUserId);
     localStorage.removeItem(AVATAR_STORAGE_KEY);
@@ -273,6 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(REAL_INVESTMENTS_KEY, JSON.stringify([]));
     localStorage.setItem(DEMO_BALANCE_KEY, String(initialDemoBalance));
     localStorage.setItem(DEMO_INVESTMENTS_KEY, JSON.stringify([]));
+    localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify([]));
   };
 
   const logout = () => {
@@ -284,25 +288,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRealInvestments([]);
     setDemoBalance(10000);
     setDemoInvestments([]);
+    setDepositRequests([]);
 
-    // Clear all user-specific data from localStorage
     const keysToRemove = [
         USER_STORAGE_KEY, USER_ID_STORAGE_KEY, AVATAR_STORAGE_KEY, 
-        REFERRAL_STATS_STORAGE_KEY, ACCOUNT_MODE_KEY,
+        REFERRAL_STATS_STORAGE_KEY, ACCOUNT_MODE_KEY, DEPOSIT_REQUESTS_KEY,
         REAL_BALANCE_KEY, REAL_INVESTMENTS_KEY,
         DEMO_BALANCE_KEY, DEMO_INVESTMENTS_KEY
     ];
     keysToRemove.forEach(key => localStorage.removeItem(key));
   };
   
-  const updateBalance = (amount: number) => {
-      if (accountMode === 'real') {
+  const updateBalance = (amount: number, mode: AccountMode = accountMode) => {
+      if (mode === 'real') {
           setRealBalance(prev => {
               const newBalance = prev + amount;
               localStorage.setItem(REAL_BALANCE_KEY, String(newBalance));
               return newBalance;
           });
-      } else { // demo mode
+      } else { 
           setDemoBalance(prev => {
               const newBalance = prev + amount;
               localStorage.setItem(DEMO_BALANCE_KEY, String(newBalance));
@@ -401,6 +405,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const addDepositRequest = (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+    if (!user) return;
+    const newRequest: DepositRequest = {
+        id: `dep_${new Date().getTime()}`,
+        userId: userId,
+        userIdentifier: user.identifier,
+        ...request,
+        status: 'pending',
+        date: new Date().toISOString(),
+    };
+    setDepositRequests(prev => {
+        const updated = [...prev, newRequest];
+        localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updated));
+        return updated;
+    });
+  };
+
+  const handleDepositRequest = (requestId: string, newStatus: 'approved' | 'rejected') => {
+      let requestToHandle: DepositRequest | undefined;
+      
+      setDepositRequests(prev => {
+          const updated = prev.map(req => {
+              if (req.id === requestId) {
+                  requestToHandle = { ...req, status: newStatus };
+                  return requestToHandle;
+              }
+              return req;
+          });
+          localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updated));
+          return updated;
+      });
+
+      if (requestToHandle && newStatus === 'approved') {
+          // This is a simulation. In a real app, you'd look up the user by `requestToHandle.userId`
+          // and update their balance. Here, we assume the admin is approving for the currently logged-in user.
+          // This logic would need to change in a multi-user backend scenario.
+          updateBalance(requestToHandle.amount, 'real');
+          toast({
+              title: "Deposit Approved",
+              description: `৳${requestToHandle.amount} has been added to the user's real balance.`
+          });
+      } else if (requestToHandle && newStatus === 'rejected') {
+          toast({
+              variant: "destructive",
+              title: "Deposit Rejected",
+              description: `The deposit request for ৳${requestToHandle.amount} has been rejected.`
+          });
+      }
+  };
+
   const contextValue: AuthContextType = {
     user,
     loading,
@@ -415,6 +469,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     totalInvested,
     dailyProfit,
     accountMode,
+    depositRequests,
     setAccountMode,
     getAssetById,
     toggleFavorite,
@@ -424,6 +479,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     updateAvatar,
     addInvestment,
     sellInvestment,
+    addDepositRequest,
+    handleDepositRequest,
   };
 
   return (
