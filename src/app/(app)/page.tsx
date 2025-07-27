@@ -62,7 +62,7 @@ export default function HomePage() {
                 </CardContent>
             </Card>
              <Link href="/investments" passHref>
-                <Card className="cursor-pointer">
+                <Card className="cursor-pointer hover:bg-muted">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Total Invested</CardTitle>
                         <Briefcase className="h-4 w-4 text-muted-foreground" />
@@ -76,14 +76,17 @@ export default function HomePage() {
             </Link>
         </div>
         
-        <div className="flex h-64 w-full flex-col items-center justify-center gap-8 rounded-xl border border-dashed">
-            <Link href="/earnings" className="text-center cursor-pointer">
-                <span className="font-semibold text-lg">Live Total Earnings:</span>
-                <div className="text-4xl font-bold text-green-600 p-2 rounded-lg mt-2">
-                    + ৳{totalLiveEarnings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-            </Link>
-        </div>
+        <Link href="/earnings" passHref>
+          <div className="flex h-64 w-full cursor-pointer flex-col items-center justify-center gap-8 rounded-xl border border-dashed hover:bg-muted">
+              <div className="text-center">
+                  <span className="font-semibold text-lg">Live Total Earnings:</span>
+                  <div className="text-4xl font-bold text-green-600 p-2 rounded-lg mt-2">
+                      + ৳{totalLiveEarnings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                   <p className="text-sm text-muted-foreground mt-2">Click to see earnings breakdown</p>
+              </div>
+          </div>
+        </Link>
 
         <Card>
             <CardHeader>

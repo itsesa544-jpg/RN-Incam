@@ -34,19 +34,12 @@ export function SidebarNav() {
   const pathname = usePathname();
 
   const isActive = (href: string) => {
-    if (href === '/referral') {
-        return pathname.startsWith('/referral');
+    // Exact match for home page
+    if (href === "/") {
+        return pathname === href;
     }
-     if (href === '/earnings') {
-        return pathname.startsWith('/earnings');
-    }
-    if (href === '/investments') {
-        return pathname.startsWith('/investments');
-    }
-     if (href === '/shares') {
-        return pathname.startsWith('/shares');
-    }
-    return pathname === href;
+    // For other paths, check if the path starts with the href
+    return pathname.startsWith(href);
   };
 
   return (
