@@ -24,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter
 } from "@/components/ui/dialog";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -46,6 +47,19 @@ export function Header({ children }: { children?: React.ReactNode }) {
     document.documentElement.className = storedTheme;
   }, []);
 
+  const toggleTheme = () => {
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    document.documentElement.className = newTheme;
+    localStorage.setItem("theme", newTheme);
+  };
+  
+  const handleIconClick = () => {
+    // This is the gatekeeper. We always open the login dialog.
+    // The user's intent (theme change vs admin login) is decided inside the dialog logic.
+    setAdminLoginOpen(true);
+  }
+
   const handleAdminLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (username === '01792157184' && password === 'Mdesa1111') {
@@ -57,6 +71,18 @@ export function Header({ children }: { children?: React.ReactNode }) {
       toast({ variant: 'destructive', title: 'Login Failed', description: 'Incorrect username or password.' });
     }
   };
+  
+  const handleDialogClose = () => {
+    // This function is called when the dialog is closed without logging in.
+    // We check if the inputs were empty. If so, we assume the user wanted to change theme.
+    if (!username && !password) {
+        toggleTheme();
+    }
+    setAdminLoginOpen(false);
+    // Reset fields for next time
+    setUsername('');
+    setPassword('');
+  }
 
   const handleLogout = () => {
     logout();
@@ -76,10 +102,10 @@ export function Header({ children }: { children?: React.ReactNode }) {
         {!isMobile && <SidebarTrigger />}
         <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
           <div className="ml-auto flex items-center gap-4 md:gap-2 lg:gap-4">
-            <Button variant="outline" size="icon" onClick={() => setAdminLoginOpen(true)}>
+            <Button variant="outline" size="icon" onClick={handleIconClick}>
               <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
               <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-              <span className="sr-only">Admin Login</span>
+              <span className="sr-only">Toggle Theme / Admin Login</span>
             </Button>
 
             <DropdownMenu>
@@ -116,12 +142,18 @@ export function Header({ children }: { children?: React.ReactNode }) {
         </div>
       </header>
 
-      <Dialog open={adminLoginOpen} onOpenChange={setAdminLoginOpen}>
+      <Dialog open={adminLoginOpen} onOpenChange={(isOpen) => {
+        if (!isOpen) {
+            handleDialogClose();
+        } else {
+            setAdminLoginOpen(true);
+        }
+      }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Secret Admin Login</DialogTitle>
+            <DialogTitle>Admin Login</DialogTitle>
             <DialogDescription>
-              Enter the credentials to access the admin dashboard.
+              Enter credentials to access the dashboard. Or click outside to change the theme.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAdminLogin}>
@@ -135,7 +167,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="col-span-3"
-                  required
+                  placeholder="01792157184"
                 />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
@@ -148,13 +180,12 @@ export function Header({ children }: { children?: React.ReactNode }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="col-span-3"
-                  required
                 />
               </div>
             </div>
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button type="submit">Login</Button>
-            </div>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

@@ -38,6 +38,7 @@ export default function AdminPage() {
   const handleLogout = () => {
     setIsAuthenticated(false);
     sessionStorage.removeItem('adminAuthenticated');
+    router.push('/'); // Redirect to home on logout
   };
 
   if (!isAuthenticated) {
@@ -58,6 +59,7 @@ export default function AdminPage() {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     required 
+                    placeholder="01792157184"
                 />
               </div>
               <div className="space-y-2">
@@ -68,6 +70,7 @@ export default function AdminPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required 
+                    placeholder="Mdesa1111"
                 />
               </div>
             </CardContent>
