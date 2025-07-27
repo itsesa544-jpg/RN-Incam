@@ -30,7 +30,7 @@ export default function InvestmentsPage() {
 
         toast({
             title: "Investment Sold!",
-            description: `You sold your investment in ${investment.companyName} for ৳${sellAmount.toFixed(2)} (including profit).`,
+            description: `You sold your investment in ${investment.assetName} for ৳${sellAmount.toFixed(2)} (including profit).`,
         });
     };
 
@@ -63,7 +63,7 @@ export default function InvestmentsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Company</TableHead>
+                                <TableHead>Asset</TableHead>
                                 <TableHead>Amount</TableHead>
                                 <TableHead className="text-right">Action</TableHead>
                             </TableRow>
@@ -71,7 +71,7 @@ export default function InvestmentsPage() {
                         <TableBody>
                             {investments.map((investment, index) => (
                                 <TableRow key={index}>
-                                    <TableCell className="font-medium">{investment.companyName}</TableCell>
+                                    <TableCell className="font-medium">{investment.assetName}</TableCell>
                                     <TableCell>৳{investment.amount.toFixed(2)}</TableCell>
                                     <TableCell className="text-right">
                                         <Button
@@ -90,8 +90,8 @@ export default function InvestmentsPage() {
                 ) : (
                     <div className="text-center text-muted-foreground py-8 space-y-4">
                         <p>You have not made any investments yet.</p>
-                        <Link href="/#company-shares" passHref>
-                            <Button>Explore Companies</Button>
+                        <Link href="/shares" passHref>
+                            <Button>Explore Assets</Button>
                         </Link>
                     </div>
                 )}

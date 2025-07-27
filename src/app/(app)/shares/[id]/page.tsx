@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useAuth, CompanyData } from "@/context/auth-context";
+import { useAuth, Asset } from "@/context/auth-context";
 import {
   Card,
   CardContent,
@@ -19,35 +19,35 @@ import { ArrowDown, ArrowUp, Briefcase, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
-  const companyId = params.id;
-  const { balance, updateBalance, addInvestment, companyData } = useAuth();
+  const assetId = params.id;
+  const { balance, updateBalance, addInvestment, assets, getAssetById } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
 
   const [investmentAmount, setInvestmentAmount] = useState("100");
-  const [company, setCompany] = useState<CompanyData | null>(null);
+  const [asset, setAsset] = useState<Asset | null>(null);
 
   useEffect(() => {
-    const foundCompany = companyData.find(c => c.id.toString() === companyId);
-    if (foundCompany) {
-      setCompany(foundCompany);
+    const foundAsset = getAssetById(assetId);
+    if (foundAsset) {
+      setAsset(foundAsset);
     }
-  }, [companyId, companyData]);
+  }, [assetId, getAssetById]);
   
    useEffect(() => {
-      if (!company) return;
+      if (!asset) return;
 
       const interval = setInterval(() => {
-          const latestCompanyData = companyData.find(c => c.id === company.id);
-          if (latestCompanyData) {
-              setCompany(latestCompanyData);
+          const latestAssetData = getAssetById(asset.id);
+          if (latestAssetData) {
+              setAsset(latestAssetData);
           }
       }, 3000);
 
       return () => clearInterval(interval);
-  }, [company, companyData]);
+  }, [asset, getAssetById]);
 
-  if (!company) {
+  if (!asset) {
     return <div className="flex h-full w-full items-center justify-center">Loading...</div>;
   }
 
@@ -72,23 +72,31 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
 
     // Add to investments list
     addInvestment({
-      companyId: company.id.toString(),
-      companyName: company.name,
+      assetId: asset.id,
+      assetName: asset.name,
       amount: amount,
     });
 
     toast({
       title: "Investment Successful!",
-      description: `You invested ৳${amount.toFixed(2)} in ${company.name}.`,
+      description: `You invested ৳${amount.toFixed(2)} in ${asset.name}.`,
     });
 
     // Navigate to investments page to see the new investment
     router.push('/investments');
   };
 
-  const { name, price, change } = company;
+  const { name, price, change, category } = asset;
   const previousPrice = price - change;
   const changePercent = previousPrice !== 0 ? (change / previousPrice) * 100 : 0;
+  
+  const getInitials = (name: string) => {
+    const parts = name.split(' ');
+    if (parts.length > 1) {
+        return parts[0].charAt(0) + parts[1].charAt(0);
+    }
+    return name.substring(0, 2);
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -104,11 +112,11 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
             <div>
                  <div className="flex items-center gap-2">
                     <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center font-bold text-lg">
-                        {name.charAt(0)}
+                        {getInitials(name)}
                     </div>
                     <CardTitle className="text-2xl">{name}</CardTitle>
                 </div>
-                <CardDescription className="mt-2">Invest in this company and earn daily profits.</CardDescription>
+                <CardDescription className="mt-2">Invest in this {category} and earn daily profits.</CardDescription>
             </div>
              <div className="text-right">
                 <div className="text-3xl font-bold text-primary">৳{price.toFixed(2)}</div>

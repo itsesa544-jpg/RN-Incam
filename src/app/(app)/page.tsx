@@ -91,7 +91,7 @@ export default function HomePage() {
     return () => {
         if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
     };
-  }, [balance, totalInvested]); 
+  }, [totalInvested]); 
 
   return (
     <div className="flex flex-col gap-8">
@@ -138,14 +138,14 @@ export default function HomePage() {
                     <CardTitle>Explore Markets</CardTitle>
                 </div>
                 <CardDescription>
-                    Browse companies and start investing.
+                    Browse assets and start investing.
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="flex justify-center">
                     <Link href="/shares" passHref>
                         <Button size="lg">
-                            View All Shares
+                            View All Assets
                         </Button>
                     </Link>
                 </div>

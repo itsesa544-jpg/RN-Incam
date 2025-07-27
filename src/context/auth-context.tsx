@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from "react";
 
 interface User {
   identifier: string; // email or phone
@@ -13,18 +13,20 @@ interface ReferralStats {
 }
 
 export interface Investment {
-  companyId: string;
-  companyName: string;
+  assetId: string;
+  assetName: string;
   amount: number;
   purchaseDate: string;
 }
 
-export interface CompanyData {
-    id: number;
+export interface Asset {
+    id: string;
     name: string;
+    category: "Currencies" | "Crypto" | "Commodities" | "Stocks";
     price: number;
     change: number;
     earning: number;
+    favorite: boolean;
 }
 
 interface AuthContextType {
@@ -33,7 +35,9 @@ interface AuthContextType {
   balance: number;
   referralStats: ReferralStats;
   investments: Investment[];
-  companyData: CompanyData[];
+  assets: Asset[];
+  getAssetById: (id: string) => Asset | undefined;
+  toggleFavorite: (id: string) => void;
   login: (user: User) => void;
   logout: () => void;
   updateBalance: (amount: number) => void;
@@ -49,28 +53,77 @@ const USER_STORAGE_KEY = "app_user";
 const BALANCE_STORAGE_KEY = "app_balance";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const INVESTMENTS_STORAGE_KEY = "app_investments";
+const ASSETS_STORAGE_KEY = "app_assets";
 const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
 
-const companyNames = [
-  "Apple",
-  "Microsoft",
-  "Amazon",
-  "Walmart",
-  "Coca-Cola",
-  "NYSE",
-  "NASDAQ",
-  "SSE",
-  "Euronext",
-  "JPX"
-];
+const initialAssetData = {
+    "Currencies": [
+        { id: "C1", name: "EUR/USD" },
+        { id: "C2", name: "GBP/USD" },
+        { id: "C3", name: "USD/JPY" },
+        { id: "C4", name: "AUD/USD" },
+        { id: "C5", name: "USD/CAD" },
+        { id: "C6", name: "USD/CHF" },
+        { id: "C7", name: "NZD/USD" },
+        { id: "C8", name: "EUR/GBP" },
+        { id: "C9", name: "EUR/JPY" },
+        { id: "C10", name: "GBP/JPY" },
+    ],
+    "Crypto": [
+        { id: "CR1", name: "BTC/USD" },
+        { id: "CR2", name: "ETH/USD" },
+        { id: "CR3", name: "BNB/USD" },
+        { id: "CR4", name: "XRP/USD" },
+        { id: "CR5", name: "ADA/USD" },
+        { id: "CR6", name: "SOL/USD" },
+        { id: "CR7", name: "DOGE/USD" },
+        { id: "CR8", name: "MATIC/USD" },
+        { id: "CR9", name: "LTC/USD" },
+        { id: "CR10", name: "DOT/USD" },
+    ],
+    "Commodities": [
+        { id: "CO1", name: "Gold (XAU/USD)" },
+        { id: "CO2", name: "Silver (XAG/USD)" },
+        { id: "CO3", name: "Crude Oil (WTI)" },
+        { id: "CO4", name: "Brent Oil" },
+        { id: "CO5", name: "Natural Gas" },
+        { id: "CO6", name: "Copper" },
+        { id: "CO7", name: "Corn" },
+        { id: "CO8", name: "Wheat" },
+        { id: "CO9", name: "Coffee" },
+        { id: "CO10", name: "Cotton" },
+    ],
+    "Stocks": [
+        { id: "S1", name: "Apple (AAPL)" },
+        { id: "S2", name: "Microsoft (MSFT)" },
+        { id: "S3", name: "Google (GOOGL)" },
+        { id: "S4", name: "Amazon (AMZN)" },
+        { id: "S5", name: "Meta (META)" },
+        { id: "S6", name: "Tesla (TSLA)" },
+        { id: "S7", name: "Netflix (NFLX)" },
+        { id: "S8", name: "NVIDIA (NVDA)" },
+        { id: "S9", name: "JPMorgan (JPM)" },
+        { id: "S10", name: "Coca-Cola (KO)" },
+    ]
+};
 
-const initialCompanies: CompanyData[] = companyNames.map((name, i) => ({
-  id: i + 1,
-  name: name,
-  price: Math.random() * 7 + 3,
-  change: (Math.random() - 0.5) * 0.5,
-  earning: Math.random() * 1,
-}));
+const generateInitialAssets = (): Asset[] => {
+    const assets: Asset[] = [];
+    for (const category in initialAssetData) {
+        const assetCategory = category as keyof typeof initialAssetData;
+        initialAssetData[assetCategory].forEach(assetInfo => {
+            assets.push({
+                ...assetInfo,
+                category: assetCategory,
+                price: Math.random() * 7 + 3,
+                change: (Math.random() - 0.5) * 0.5,
+                earning: Math.random() * 1,
+                favorite: false,
+            });
+        });
+    }
+    return assets;
+};
 
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -79,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [balance, setBalance] = useState<number>(0);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [investments, setInvestments] = useState<Investment[]>([]);
-  const [companyData, setCompanyData] = useState<CompanyData[]>(initialCompanies);
+  const [assets, setAssets] = useState<Asset[]>([]);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -115,6 +168,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (storedInvestments) {
             setInvestments(JSON.parse(storedInvestments));
         }
+
+        const storedAssets = localStorage.getItem(ASSETS_STORAGE_KEY);
+        if (storedAssets) {
+            setAssets(JSON.parse(storedAssets));
+        } else {
+            const initialAssets = generateInitialAssets();
+            setAssets(initialAssets);
+            localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
+        }
         
         // Check if there's a pending reward for this user (as a referrer)
         const pendingReward = localStorage.getItem(REFERRER_REWARD_PENDING_KEY);
@@ -127,13 +189,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } else {
          setBalance(100);
+         const initialAssets = generateInitialAssets();
+         setAssets(initialAssets);
+         localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
       }
     } catch (error) {
       console.error("Failed to parse data from localStorage", error);
-      localStorage.removeItem(USER_STORAGE_KEY);
-      localStorage.removeItem(BALANCE_STORAGE_KEY);
-      localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
-      localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
+      localStorage.clear();
+      window.location.reload();
     }
     setLoading(false);
   }, []);
@@ -141,18 +204,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // This effect runs the market simulation
     marketIntervalRef.current = setInterval(() => {
-        setCompanyData(prevCompanies => 
-            prevCompanies.map(c => {
+        setAssets(prevAssets => {
+            const newAssets = prevAssets.map(asset => {
                 const fluctuation = (Math.random() - 0.5) * 0.25;
-                let newPrice = c.price + fluctuation;
+                let newPrice = asset.price + fluctuation;
 
                 if (newPrice > 10) newPrice = 10 - (Math.random() * 0.1);
                 else if (newPrice < 2) newPrice = 2 + (Math.random() * 0.1);
 
-                const change = newPrice - c.price;
-                return { ...c, price: newPrice, change: change };
-            })
-        );
+                const change = newPrice - asset.price;
+                return { ...asset, price: newPrice, change: change };
+            });
+            localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(newAssets));
+            return newAssets;
+        });
     }, 3000); 
 
     return () => {
@@ -174,6 +239,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initialStats = { clicks: 0, signups: 0 };
     setReferralStats(initialStats);
     localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+    
+    const initialAssets = generateInitialAssets();
+    setAssets(initialAssets);
+    localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
 
     setInvestments([]);
     localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
@@ -188,6 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(BALANCE_STORAGE_KEY);
     localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
     localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
+    // Do not clear assets on logout, so they are available for the next user.
   };
   
   const updateBalance = (amount: number) => {
@@ -236,6 +306,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
   };
 
+  const getAssetById = useCallback((id: string) => {
+    return assets.find(asset => asset.id === id);
+  }, [assets]);
+
+  const toggleFavorite = (id: string) => {
+    setAssets(prevAssets => {
+        const newAssets = prevAssets.map(asset => 
+            asset.id === id ? { ...asset, favorite: !asset.favorite } : asset
+        );
+        localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(newAssets));
+        return newAssets;
+    });
+  };
+
   const contextValue: AuthContextType = {
     user,
     loading,
@@ -249,7 +333,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     investments,
     addInvestment,
     sellInvestment,
-    companyData,
+    assets,
+    getAssetById,
+    toggleFavorite,
   };
 
   return (
