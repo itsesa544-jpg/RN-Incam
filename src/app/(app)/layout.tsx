@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 const bottomNavItems = [
     { href: "/", label: "Home", icon: Home },
     { href: "/deposit", label: "Deposit", icon: PlusCircle },
-    { href: "/#company-shares", label: "Shares", icon: TrendingUp },
+    { href: "/shares", label: "Shares", icon: TrendingUp },
     { href: "/profile", label: "Profile", icon: User },
 ]
 
@@ -32,6 +32,9 @@ const bottomNavItems = [
 function BottomNavBar() {
     const pathname = usePathname();
     const isActive = (href: string) => {
+        if (href === '/shares') {
+            return pathname.startsWith('/shares');
+        }
         const hashIndex = href.indexOf('/#');
         if (hashIndex !== -1) {
             const baseHref = href.substring(0, hashIndex);

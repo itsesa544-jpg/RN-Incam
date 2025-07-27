@@ -6,8 +6,7 @@ import { useAuth, Investment } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowDown, ArrowUp, TrendingUp, Briefcase, DollarSign, X } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TrendingUp, Briefcase, DollarSign } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -18,7 +17,7 @@ const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase
 export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState("24:00:00");
   const [potentialEarning, setPotentialEarning] = useState(0);
-  const { balance, investments, companyData } = useAuth();
+  const { balance, investments } = useAuth();
   
   const router = useRouter();
 
@@ -132,39 +131,26 @@ export default function HomePage() {
             </Link>
         </div>
 
-
-        <Card id="company-shares">
-            <CardHeader className="flex flex-row items-center justify-between">
-                 <div className="flex items-center gap-2">
+        <Card>
+            <CardHeader>
+                <div className="flex items-center gap-2">
                     <TrendingUp className="h-6 w-6" />
-                    <CardTitle>Company Shares</CardTitle>
+                    <CardTitle>Explore Markets</CardTitle>
                 </div>
+                <CardDescription>
+                    Browse companies and start investing.
+                </CardDescription>
             </CardHeader>
             <CardContent>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Company</TableHead>
-                            <TableHead className="text-right">Price</TableHead>
-                            <TableHead className="text-right">Change</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {companyData.map(company => (
-                             <TableRow key={company.id} onClick={() => router.push(`/shares/${company.id}`)} className="cursor-pointer">
-                                <TableCell className="font-medium">{company.name}</TableCell>
-                                <TableCell className="text-right font-mono">৳{company.price.toFixed(2)}</TableCell>
-                                <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${company.change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                   {company.change >= 0 ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                                   {Math.abs(company.change).toFixed(2)}
-                                </TableCell>
-                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                <div className="flex justify-center">
+                    <Link href="/shares" passHref>
+                        <Button size="lg">
+                            View All Shares
+                        </Button>
+                    </Link>
+                </div>
             </CardContent>
         </Card>
-
     </div>
   );
 }
