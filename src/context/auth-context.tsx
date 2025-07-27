@@ -29,17 +29,23 @@ export interface Asset {
     favorite: boolean;
 }
 
+type AccountMode = 'real' | 'demo';
+
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  balance: number;
+  balance: number; // This will be the currently active balance
+  realBalance: number;
+  demoBalance: number;
   userId: string;
   avatarUrl: string | null;
   referralStats: ReferralStats;
   assets: Asset[];
-  investments: Investment[];
+  investments: Investment[]; // This will be the currently active investments
   totalInvested: number;
   dailyProfit: number;
+  accountMode: AccountMode;
+  setAccountMode: (mode: AccountMode) => void;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
   login: (user: User) => void;
@@ -54,11 +60,19 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const USER_STORAGE_KEY = "app_user";
 const USER_ID_STORAGE_KEY = "app_user_id";
-const BALANCE_STORAGE_KEY = "app_balance";
 const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
-const INVESTMENTS_STORAGE_KEY = "app_investments";
 const ASSETS_STORAGE_KEY = "app_assets";
+const ACCOUNT_MODE_KEY = "app_account_mode";
+
+// Keys for real account data
+const REAL_BALANCE_KEY = "app_real_balance";
+const REAL_INVESTMENTS_KEY = "app_real_investments";
+
+// Keys for demo account data
+const DEMO_BALANCE_KEY = "app_demo_balance";
+const DEMO_INVESTMENTS_KEY = "app_demo_investments";
+
 
 const initialAssetData = {
     "Currencies": [
@@ -138,41 +152,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [userId, setUserId] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [balance, setBalance] = useState<number>(0);
+
+  const [accountMode, setAccountModeState] = useState<AccountMode>('real');
+  
+  // Real account state
+  const [realBalance, setRealBalance] = useState<number>(0);
+  const [realInvestments, setRealInvestments] = useState<Investment[]>([]);
+
+  // Demo account state
+  const [demoBalance, setDemoBalance] = useState<number>(10000);
+  const [demoInvestments, setDemoInvestments] = useState<Investment[]>([]);
+
+  // Shared state
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [investments, setInvestments] = useState<Investment[]>([]);
-  const [totalInvested, setTotalInvested] = useState(0);
-  const [dailyProfit, setDailyProfit] = useState(0);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Derived state based on account mode
+  const balance = accountMode === 'real' ? realBalance : demoBalance;
+  const investments = accountMode === 'real' ? realInvestments : demoInvestments;
+  const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
+  const dailyProfit = totalInvested * 0.10;
 
   useEffect(() => {
     // Check for user, balance and other data in localStorage on initial load
     try {
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
       if (storedUser) {
-        const currentUser = JSON.parse(storedUser);
-        setUser(currentUser);
+        setUser(JSON.parse(storedUser));
+        setUserId(localStorage.getItem(USER_ID_STORAGE_KEY) || "");
         
-        const storedUserId = localStorage.getItem(USER_ID_STORAGE_KEY);
-        setUserId(storedUserId || "");
-      
-        const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-        setBalance(storedBalance ? parseFloat(storedBalance) : 1000);
+        // Load account mode
+        const storedMode = localStorage.getItem(ACCOUNT_MODE_KEY) as AccountMode | null;
+        setAccountModeState(storedMode || 'real');
         
-        const storedAvatarUrl = localStorage.getItem(AVATAR_STORAGE_KEY);
-        setAvatarUrl(storedAvatarUrl);
-  
-        const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
-        setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
-        
-        const storedAssets = localStorage.getItem(ASSETS_STORAGE_KEY);
-        setAssets(storedAssets ? JSON.parse(storedAssets) : generateInitialAssets());
+        // Load real data
+        setRealBalance(parseFloat(localStorage.getItem(REAL_BALANCE_KEY) || "0"));
+        setRealInvestments(JSON.parse(localStorage.getItem(REAL_INVESTMENTS_KEY) || "[]"));
 
-        const storedInvestments = localStorage.getItem(INVESTMENTS_STORAGE_KEY);
-        setInvestments(storedInvestments ? JSON.parse(storedInvestments) : []);
+        // Load demo data
+        setDemoBalance(parseFloat(localStorage.getItem(DEMO_BALANCE_KEY) || "10000"));
+        setDemoInvestments(JSON.parse(localStorage.getItem(DEMO_INVESTMENTS_KEY) || "[]"));
+
+        // Load shared data
+        setAvatarUrl(localStorage.getItem(AVATAR_STORAGE_KEY));
+        setReferralStats(JSON.parse(localStorage.getItem(REFERRAL_STATS_STORAGE_KEY) || '{"clicks": 0, "signups": 0}'));
+        setAssets(JSON.parse(localStorage.getItem(ASSETS_STORAGE_KEY) || "[]"));
         
       } else {
          const initialAssets = generateInitialAssets();
@@ -186,15 +213,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
   }, []);
-
-  // Effect to manage investments and profits
-  useEffect(() => {
-    const total = investments.reduce((acc, inv) => acc + inv.amount, 0);
-    setTotalInvested(total);
-
-    const profit = total * 0.10;
-    setDailyProfit(profit);
-  }, [investments]);
 
   // Effect for market simulation
   useEffect(() => {
@@ -218,51 +236,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const setAccountMode = (mode: AccountMode) => {
+    setAccountModeState(mode);
+    localStorage.setItem(ACCOUNT_MODE_KEY, mode);
+  };
 
   const login = (userData: User) => {
     const newUserId = generateUserId();
-    const initialBalance = 1000;
-    const initialStats = { clicks: 0, signups: 0 };
+    const initialRealBalance = 0;
+    const initialDemoBalance = 10000;
     const initialAssets = generateInitialAssets();
+    const initialStats = { clicks: 0, signups: 0 };
 
     setUser(userData);
     setUserId(newUserId);
-    setBalance(initialBalance);
     setAvatarUrl(null);
     setReferralStats(initialStats);
     setAssets(initialAssets);
-    setInvestments([]);
+    
+    // Reset both accounts
+    setRealBalance(initialRealBalance);
+    setRealInvestments([]);
+    setDemoBalance(initialDemoBalance);
+    setDemoInvestments([]);
+    setAccountMode('real');
 
+    // Save to localStorage
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     localStorage.setItem(USER_ID_STORAGE_KEY, newUserId);
-    localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
     localStorage.removeItem(AVATAR_STORAGE_KEY);
-    localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
     localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
-    localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify([]));
+    localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+    localStorage.setItem(ACCOUNT_MODE_KEY, 'real');
+
+    localStorage.setItem(REAL_BALANCE_KEY, String(initialRealBalance));
+    localStorage.setItem(REAL_INVESTMENTS_KEY, JSON.stringify([]));
+    localStorage.setItem(DEMO_BALANCE_KEY, String(initialDemoBalance));
+    localStorage.setItem(DEMO_INVESTMENTS_KEY, JSON.stringify([]));
   };
 
   const logout = () => {
     setUser(null);
     setUserId("");
-    setBalance(0);
     setAvatarUrl(null);
     setReferralStats({ clicks: 0, signups: 0 });
-    setInvestments([]);
-    localStorage.removeItem(USER_STORAGE_KEY);
-    localStorage.removeItem(USER_ID_STORAGE_KEY);
-    localStorage.removeItem(BALANCE_STORAGE_KEY);
-    localStorage.removeItem(AVATAR_STORAGE_KEY);
-    localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
-    localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
+    setRealBalance(0);
+    setRealInvestments([]);
+    setDemoBalance(10000);
+    setDemoInvestments([]);
+
+    // Clear all user-specific data from localStorage
+    const keysToRemove = [
+        USER_STORAGE_KEY, USER_ID_STORAGE_KEY, AVATAR_STORAGE_KEY, 
+        REFERRAL_STATS_STORAGE_KEY, ACCOUNT_MODE_KEY,
+        REAL_BALANCE_KEY, REAL_INVESTMENTS_KEY,
+        DEMO_BALANCE_KEY, DEMO_INVESTMENTS_KEY
+    ];
+    keysToRemove.forEach(key => localStorage.removeItem(key));
   };
   
   const updateBalance = (amount: number) => {
-      setBalance(prevBalance => {
-          const newBalance = prevBalance + amount;
-          localStorage.setItem(BALANCE_STORAGE_KEY, String(newBalance));
-          return newBalance;
-      });
+      if (accountMode === 'real') {
+          setRealBalance(prev => {
+              const newBalance = prev + amount;
+              localStorage.setItem(REAL_BALANCE_KEY, String(newBalance));
+              return newBalance;
+          });
+      } else { // demo mode
+          setDemoBalance(prev => {
+              const newBalance = prev + amount;
+              localStorage.setItem(DEMO_BALANCE_KEY, String(newBalance));
+              return newBalance;
+          });
+      }
   };
 
   const updateAvatar = (url: string) => {
@@ -289,12 +335,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     updateBalance(-amount);
-    setInvestments(prev => {
-      const updatedInvestments = [...prev, newInvestment];
-      localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(updatedInvestments));
-      return updatedInvestments;
-    });
-    toast({ title: "Investment Successful!", description: `You invested ৳${amount} in ${asset.name}.` });
+    
+    if (accountMode === 'real') {
+        setRealInvestments(prev => {
+            const updated = [...prev, newInvestment];
+            localStorage.setItem(REAL_INVESTMENTS_KEY, JSON.stringify(updated));
+            return updated;
+        });
+    } else {
+        setDemoInvestments(prev => {
+            const updated = [...prev, newInvestment];
+            localStorage.setItem(DEMO_INVESTMENTS_KEY, JSON.stringify(updated));
+            return updated;
+        });
+    }
+
+    toast({ title: "Investment Successful!", description: `You invested ৳${amount} in ${asset.name} (${accountMode} mode).` });
   };
 
   const sellInvestment = (assetId: string) => {
@@ -313,11 +369,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     updateBalance(investment.amount + profit);
 
-    setInvestments(prev => {
-      const updatedInvestments = prev.filter(inv => inv.assetId !== assetId);
-      localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(updatedInvestments));
-      return updatedInvestments;
-    });
+    if (accountMode === 'real') {
+        setRealInvestments(prev => {
+            const updated = prev.filter(inv => inv.assetId !== assetId);
+            localStorage.setItem(REAL_INVESTMENTS_KEY, JSON.stringify(updated));
+            return updated;
+        });
+    } else {
+        setDemoInvestments(prev => {
+            const updated = prev.filter(inv => inv.assetId !== assetId);
+            localStorage.setItem(DEMO_INVESTMENTS_KEY, JSON.stringify(updated));
+            return updated;
+        });
+    }
+
     toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName} and earned a profit of ৳${profit.toFixed(2)}.` });
   };
 
@@ -339,20 +404,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const contextValue: AuthContextType = {
     user,
     loading,
-    login,
-    logout,
     balance,
+    realBalance,
+    demoBalance,
     userId,
     avatarUrl,
-    updateAvatar,
-    updateBalance,
     referralStats,
     assets,
-    getAssetById,
-    toggleFavorite,
     investments,
     totalInvested,
     dailyProfit,
+    accountMode,
+    setAccountMode,
+    getAssetById,
+    toggleFavorite,
+    login,
+    logout,
+    updateBalance,
+    updateAvatar,
     addInvestment,
     sellInvestment,
   };

@@ -22,14 +22,14 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { History, PowerOff } from "lucide-react";
+import { History, PowerOff, Ban } from "lucide-react";
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
 
 
 export default function WithdrawPage() {
-  const { balance, updateBalance } = useAuth();
+  const { balance, updateBalance, accountMode } = useAuth();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -73,6 +73,20 @@ export default function WithdrawPage() {
     setMethod("");
     setAccountNumber("");
     setIsPending(false);
+  }
+
+  if (accountMode === 'demo') {
+    return (
+        <div className="flex flex-col gap-8 items-center text-center">
+             <Alert variant="destructive" className="w-full max-w-md">
+                <Ban className="h-4 w-4" />
+                <AlertTitle>Feature Unavailable in Demo Mode</AlertTitle>
+                <AlertDescription>
+                   Withdrawals can only be made from your Real Account. Please switch to your Real Account to proceed.
+                </AlertDescription>
+            </Alert>
+        </div>
+    )
   }
 
   if (isPending) {
@@ -129,7 +143,7 @@ export default function WithdrawPage() {
 
        <Card className="w-full max-w-md">
             <CardHeader>
-                <CardDescription>Current Balance</CardDescription>
+                <CardDescription>Current Balance ({accountMode} account)</CardDescription>
                 <CardTitle className="text-4xl text-primary">৳{balance.toFixed(2)}</CardTitle>
             </CardHeader>
         </Card>

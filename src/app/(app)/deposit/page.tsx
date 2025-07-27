@@ -22,8 +22,10 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { Copy, ArrowLeft, History } from "lucide-react";
+import { Copy, ArrowLeft, History, Ban } from "lucide-react";
 import Link from "next/link";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 type DepositStep = "form" | "instructions" | "pending";
 
@@ -35,7 +37,7 @@ export default function DepositPage() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [transactionId, setTransactionId] = useState("");
-  const { updateBalance } = useAuth();
+  const { updateBalance, accountMode } = useAuth();
   const { toast } = useToast();
 
   const handleProceed = () => {
@@ -106,6 +108,20 @@ export default function DepositPage() {
   }
 
   const agentNumber = method === 'bKash' ? agentNumberBkash : agentNumberNagad;
+  
+  if (accountMode === 'demo') {
+    return (
+        <div className="flex flex-col gap-8 items-center text-center">
+             <Alert variant="destructive" className="w-full max-w-md">
+                <Ban className="h-4 w-4" />
+                <AlertTitle>Feature Unavailable in Demo Mode</AlertTitle>
+                <AlertDescription>
+                   Deposits can only be made into your Real Account. Please switch to your Real Account to proceed.
+                </AlertDescription>
+            </Alert>
+        </div>
+    )
+  }
 
   if (step === "instructions") {
     return (

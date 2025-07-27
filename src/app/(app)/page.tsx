@@ -5,13 +5,21 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { TrendingUp, Briefcase, DollarSign, ArrowRight } from "lucide-react";
+import { TrendingUp, Briefcase, DollarSign, ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Megaphone } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { cn } from "@/lib/utils";
+
 
 export default function HomePage() {
-  const { balance, totalInvested, dailyProfit, investments } = useAuth();
+  const { balance, totalInvested, dailyProfit, investments, accountMode, setAccountMode } = useAuth();
   const [timeLeft, setTimeLeft] = useState("");
 
   useEffect(() => {
@@ -42,9 +50,27 @@ export default function HomePage() {
     <div className="flex flex-col gap-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Current Balance</CardTitle>
-                    <DollarSign className="h-4 w-4 text-muted-foreground" />
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="capitalize">
+                           {accountMode} Account
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Switch Account</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setAccountMode('real')}>
+                           Real Account
+                           {accountMode === 'real' && <Check className="ml-auto h-4 w-4" />}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAccountMode('demo')}>
+                           Demo Account
+                           {accountMode === 'demo' && <Check className="ml-auto h-4 w-4" />}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">
