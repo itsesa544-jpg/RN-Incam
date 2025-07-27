@@ -63,6 +63,7 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
   const [tradeAmount, setTradeAmount] = useState("100");
   const [tradeDuration, setTradeDuration] = useState("60"); // in seconds
   const [activeTrade, setActiveTrade] = useState<{direction: 'up' | 'down', entryPrice: number, expiry: number} | null>(null);
+  const [countdown, setCountdown] = useState(0);
 
 
   const [company, setCompany] = useState<CompanyData | null>(null);
@@ -109,6 +110,17 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
 
       return () => clearInterval(interval);
   }, [company, companyData]);
+  
+  // Countdown timer effect
+   useEffect(() => {
+    if (activeTrade) {
+      const interval = setInterval(() => {
+        const timeLeft = Math.round((activeTrade.expiry - Date.now()) / 1000);
+        setCountdown(timeLeft > 0 ? timeLeft : 0);
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [activeTrade]);
   
   // Check for trade result
    useEffect(() => {
@@ -166,6 +178,7 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     updateBalance(-amount);
 
     const expiryTime = Date.now() + parseInt(tradeDuration) * 1000;
+    setCountdown(parseInt(tradeDuration));
     setActiveTrade({
       direction,
       entryPrice: company.price,
@@ -178,9 +191,9 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     });
   };
 
-  const { currentPrice, priceChange, priceChangePercent } = company;
-  const previousPrice = currentPrice - priceChange;
-  const changePercent = previousPrice !== 0 ? (priceChange / previousPrice) * 100 : 0;
+  const { price, change } = company;
+  const previousPrice = price - change;
+  const changePercent = previousPrice !== 0 ? (change / previousPrice) * 100 : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -193,9 +206,10 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
                     </div>
                     <CardTitle className="text-xl md:text-2xl">{company.name}</CardTitle>
                 </div>
-                 <div className="text-xl md:text-2xl font-bold text-primary">৳{currentPrice.toFixed(2)}</div>
-                 <div className={`text-sm ${priceChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    {priceChange >= 0 ? '+' : ''}{priceChange.toFixed(2)} ({changePercent.toFixed(2)}%)
+                 <div className="text-xl md:text-2xl font-bold text-primary">৳{price.toFixed(2)}</div>
+                 <div className={`text-sm font-semibold flex items-center ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    {change >= 0 ? <ArrowUp size={16} className="mr-1" /> : <ArrowDown size={16} className="mr-1" />}
+                    {change.toFixed(2)} ({changePercent.toFixed(2)}%)
                  </div>
             </div>
         </CardHeader>
@@ -204,10 +218,11 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
             <BarChart
                 accessibilityLayer
                 data={chartData}
+                margin={{ top: 5, right: 5, bottom: 5, left: -30 }}
             >
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--muted) / 0.5)" />
                 <XAxis dataKey="time" tick={{ fill: 'hsl(var(--muted-foreground))' }} tickLine={{ stroke: 'hsl(var(--muted-foreground))' }} />
-                <YAxis domain={['dataMin - 1', 'dataMax + 1']} allowDataOverflow hide orientation="right" />
+                <YAxis domain={['dataMin - 1', 'dataMax + 1']} allowDataOverflow tick={{ fill: 'hsl(var(--muted-foreground))' }} />
                 <ChartTooltip
                     cursor={{fill: 'hsl(var(--muted)/0.3)'}}
                     content={<ChartTooltipContent
@@ -235,7 +250,6 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
                         
                         const isGreen = close >= open;
                         const fill = isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--chart-3))';
-                        
                         const candleY = isGreen ? y + height : y;
                         const candleHeight = Math.max(1, isGreen ? -height : height);
                         
@@ -244,8 +258,9 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
 
                         return (
                         <g stroke={fill} strokeWidth={1} fill={fill}>
-                            <line x1={x + width / 2} y1={highWickY} x2={x + width / 2} y2={lowWickY} />
-                            <rect
+                            <line x1={x + width / 2} y1={y + (high - Math.max(open, close))} x2={x + width / 2} y2={y} />
+                            <line x1={x + width / 2} y1={y + (low - Math.min(open,close))} x2={x + width / 2} y2={y + height} />
+                             <rect
                                 x={x}
                                 y={candleY}
                                 width={width}
@@ -260,7 +275,7 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
         </CardContent>
       </Card>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg bg-secondary/30">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg bg-card border">
         <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
                 <Label htmlFor="duration">Duration</Label>
@@ -314,8 +329,8 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
          <Card className="w-full max-w-md mx-auto animate-pulse">
             <CardHeader>
                 <CardTitle className="text-center text-primary">Trade in Progress...</CardTitle>
-                <CardDescription className="text-center">
-                    Expires in {Math.round((activeTrade.expiry - Date.now()) / 1000)}s
+                <CardDescription className="text-center text-xl font-mono">
+                    {countdown}s
                 </CardDescription>
             </CardHeader>
          </Card>
