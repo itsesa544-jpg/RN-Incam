@@ -17,6 +17,7 @@ import {
   LandPlot,
   Briefcase,
   TrendingUp,
+  Shield,
 } from "lucide-react";
 
 const navItems = [
@@ -60,6 +61,20 @@ export function SidebarNav() {
           </Link>
         </SidebarMenuItem>
       ))}
+       <SidebarMenuItem className="mt-auto">
+          <Link href="/admin">
+            <SidebarMenuButton
+              asChild
+              isActive={isActive("/admin")}
+              tooltip={"Admin"}
+            >
+              <div>
+                <Shield />
+                <span>Admin</span>
+              </div>
+            </SidebarMenuButton>
+          </Link>
+        </SidebarMenuItem>
     </SidebarMenu>
   );
 }
