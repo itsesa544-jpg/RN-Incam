@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from "react";
 
 interface User {
   identifier: string; // email or phone
@@ -19,12 +19,21 @@ export interface Investment {
   purchaseDate: string;
 }
 
+export interface CompanyData {
+    id: number;
+    name: string;
+    price: number;
+    change: number;
+    earning: number;
+}
+
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   balance: number;
   referralStats: ReferralStats;
   investments: Investment[];
+  companyData: CompanyData[];
   login: (user: User) => void;
   logout: () => void;
   updateBalance: (amount: number) => void;
@@ -42,6 +51,14 @@ const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const INVESTMENTS_STORAGE_KEY = "app_investments";
 const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
 
+const initialCompanies: CompanyData[] = Array.from({ length: 10 }, (_, i) => ({
+  id: i + 1,
+  name: `Company ${i + 1}`,
+  price: Math.random() * 7 + 3, // Initial price between 3 and 10
+  change: (Math.random() - 0.5) * 0.5,
+  earning: Math.random() * 1, // Individual earning potential
+}));
+
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -49,7 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [balance, setBalance] = useState<number>(0);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [investments, setInvestments] = useState<Investment[]>([]);
-
+  const [companyData, setCompanyData] = useState<CompanyData[]>(initialCompanies);
+  
+  const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     // Check for user, balance and referral stats in localStorage on initial load
@@ -105,6 +124,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
   }, []);
+
+  useEffect(() => {
+    // This effect runs the market simulation
+    marketIntervalRef.current = setInterval(() => {
+        setCompanyData(prevCompanies => 
+            prevCompanies.map(c => {
+                const fluctuation = (Math.random() - 0.5) * 0.25;
+                let newPrice = c.price + fluctuation;
+
+                if (newPrice > 10) newPrice = 10 - (Math.random() * 0.1);
+                else if (newPrice < 2) newPrice = 2 + (Math.random() * 0.1);
+
+                const change = newPrice - c.price;
+                return { ...c, price: newPrice, change: change };
+            })
+        );
+    }, 3000); 
+
+    return () => {
+        if (marketIntervalRef.current) {
+            clearInterval(marketIntervalRef.current);
+        }
+    };
+  }, []);
+
 
   const login = (userData: User) => {
     setUser(userData);
@@ -162,9 +206,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const incrementReferralClicks = () => {
-    // This is a placeholder for a backend call.
-    // For now, we assume the referrer is the currently logged-in user.
-    // In a real app, you'd pass the referrer's ID.
     updateBalance(1); // 1 Taka per click
     setReferralStats(prevStats => {
         const newStats = { ...prevStats, clicks: prevStats.clicks + 1 };
@@ -174,7 +215,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const incrementReferralSignups = () => {
-      // This is also a placeholder for a backend call.
       updateBalance(5); // 5 Taka per signup
       setReferralStats(prevStats => {
           const newStats = { ...prevStats, signups: prevStats.signups + 1 };
@@ -183,8 +223,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
   };
 
+  const contextValue: AuthContextType = {
+    user,
+    loading,
+    login,
+    logout,
+    balance,
+    updateBalance,
+    referralStats,
+    incrementReferralClicks,
+    incrementReferralSignups,
+    investments,
+    addInvestment,
+    sellInvestment,
+    companyData,
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, balance, updateBalance, referralStats, incrementReferralClicks, incrementReferralSignups, investments, addInvestment, sellInvestment }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

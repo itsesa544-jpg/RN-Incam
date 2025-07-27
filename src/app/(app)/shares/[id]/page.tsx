@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useAuth } from "@/context/auth-context";
+import { useAuth, CompanyData } from "@/context/auth-context";
 import {
   Card,
   CardContent,
@@ -20,17 +20,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Separator } from "@/components/ui/separator";
 
-const generateChartData = () => {
-    let lastPrice = 50 + Math.random() * 50;
+// This function can be moved to a utility file if needed elsewhere
+const generateChartDataForCompany = (initialPrice: number) => {
+    let lastPrice = initialPrice;
     const data = [];
     for (let i = 0; i < 24; i++) {
         const open = lastPrice;
-        const close = open + (Math.random() - 0.5) * 5;
-        const high = Math.max(open, close) + Math.random() * 2;
-        const low = Math.min(open, close) - Math.random() * 2;
+        // Smaller, more realistic fluctuations
+        const close = open + (Math.random() - 0.5) * (initialPrice * 0.1); 
+        const high = Math.max(open, close) + Math.random() * (initialPrice * 0.05);
+        const low = Math.min(open, close) - Math.random() * (initialPrice * 0.05);
         lastPrice = close;
         data.push({
             hour: `${String(i).padStart(2, '0')}:00`,
@@ -39,13 +41,6 @@ const generateChartData = () => {
     }
     return data;
 };
-
-const chartData = generateChartData();
-const latestDataPoint = chartData[chartData.length - 1].uv;
-const currentPrice = latestDataPoint[3];
-const previousPrice = chartData[chartData.length - 2].uv[3];
-const priceChange = currentPrice - previousPrice;
-const priceChangePercent = (priceChange / previousPrice) * 100;
 
 
 const chartConfig = {
@@ -57,11 +52,41 @@ const chartConfig = {
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
   const companyId = params.id;
-  const { balance, updateBalance, addInvestment } = useAuth();
+  const { balance, updateBalance, addInvestment, companyData } = useAuth();
   const { toast } = useToast();
   const [buyAmount, setBuyAmount] = useState("");
   
-  const companyName = `Company ${companyId}`;
+  const [company, setCompany] = useState<CompanyData | null>(null);
+  const [chartData, setChartData] = useState<any[]>([]);
+
+  useEffect(() => {
+    const foundCompany = companyData.find(c => c.id.toString() === companyId);
+    if (foundCompany) {
+        setCompany(foundCompany);
+        // Generate chart data based on the company's current price
+        setChartData(generateChartDataForCompany(foundCompany.price));
+    }
+  }, [companyId, companyData]);
+
+
+  const { currentPrice, priceChange, priceChangePercent } = useMemo(() => {
+    if (!chartData || chartData.length < 2) {
+      return { currentPrice: 0, priceChange: 0, priceChangePercent: 0 };
+    }
+    const latestDataPoint = chartData[chartData.length - 1].uv;
+    const previousDataPoint = chartData[chartData.length - 2].uv;
+    const currentPrice = latestDataPoint[3];
+    const previousPrice = previousDataPoint[3];
+    const priceChange = currentPrice - previousPrice;
+    const priceChangePercent = previousPrice !== 0 ? (priceChange / previousPrice) * 100 : 0;
+
+    return { currentPrice, priceChange, priceChangePercent };
+  }, [chartData]);
+
+
+  if (!company) {
+    return <div>Loading company data...</div>;
+  }
 
   const handleBuyShares = () => {
     const amount = parseFloat(buyAmount);
@@ -89,13 +114,13 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     // Add to investments
     addInvestment({
         companyId,
-        companyName,
+        companyName: company.name,
         amount,
     });
 
     toast({
         title: "Purchase Successful!",
-        description: `You have successfully purchased ৳${amount.toFixed(2)} worth of shares in ${companyName}.`,
+        description: `You have successfully purchased ৳${amount.toFixed(2)} worth of shares in ${company.name}.`,
     });
 
     setBuyAmount("");
@@ -106,9 +131,9 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     <div className="flex flex-col gap-8">
       <Card>
         <CardHeader>
-          <CardTitle className="text-4xl">{companyName}</CardTitle>
+          <CardTitle className="text-4xl">{company.name}</CardTitle>
           <CardDescription>
-            Detailed view of the share performance for {companyName}.
+            Detailed view of the share performance for {company.name}.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -156,27 +181,32 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
                     // @ts-ignore
                     shape={(props) => {
                         const { x, y, width, height, payload } = props;
+                        if (!payload || !payload.uv) return null;
                         const [open, high, low, close] = payload.uv;
                         const isGreen = close >= open;
                         const fill = isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--destructive))';
-                        const yHigh = Math.min(...payload.uv);
-
-                        const yRatio = height / (Math.max(...payload.uv) - Math.min(...payload.uv));
                         
-                        const yOpen = y + (Math.max(...payload.uv) - open) * yRatio;
-                        const yClose = y + (Math.max(...payload.uv) - close) * yRatio;
-                        const yHighWick = y + (Math.max(...payload.uv) - high) * yRatio;
-                        const yLowWick = y + (Math.max(...payload.uv) - low) * yRatio;
+                        const yMax = Math.max(...payload.uv);
+                        const yMin = Math.min(...payload.uv);
+                        const yRange = yMax - yMin;
 
+                        if (yRange === 0) return null; // Avoid division by zero
+
+                        const yRatio = height / yRange;
+                        
+                        const yOpen = y + (yMax - open) * yRatio;
+                        const yClose = y + (yMax - close) * yRatio;
+                        const yHighWick = y + (yMax - high) * yRatio;
+                        const yLowWick = y + (yMax - low) * yRatio;
 
                         return (
                         <g>
-                            <line x1={x + width / 2} y1={yHighWick} x2={x + width / 2} y2={yLowWick} stroke={fill} />
+                            <line x1={x + width / 2} y1={yHighWick} x2={x + width / 2} y2={yLowWick} stroke={fill} strokeWidth={2} />
                             <rect
                                 x={x}
                                 y={isGreen ? yClose : yOpen}
                                 width={width}
-                                height={Math.abs(yOpen-yClose)}
+                                height={Math.max(1, Math.abs(yOpen-yClose))}
                                 fill={fill}
                             />
                         </g>
@@ -223,16 +253,14 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
 
        <Card>
           <CardHeader>
-            <CardTitle>About {companyName}</CardTitle>
+            <CardTitle>About {company.name}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground">
-                This is a placeholder description for {companyName}. In a real application, this section would contain detailed information about the company's business, financial health, and market position.
+                This is a placeholder description for {company.name}. In a real application, this section would contain detailed information about the company's business, financial health, and market position.
             </p>
           </CardContent>
         </Card>
     </div>
   );
 }
-
-    

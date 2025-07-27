@@ -16,14 +16,6 @@ import { useRouter } from "next/navigation";
 const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
 const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase
 
-const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
-  id: i + 1,
-  name: `Company ${i + 1}`,
-  price: Math.random() * 7 + 3, // Initial price between 3 and 10
-  change: (Math.random() - 0.5) * 0.5,
-  earning: Math.random() * 1, // Individual earning potential
-}));
-
 function InvestmentsDialog({ children }: { children: React.ReactNode }) {
     const { investments, sellInvestment, updateBalance } = useAuth();
     const { toast } = useToast();
@@ -94,15 +86,13 @@ function InvestmentsDialog({ children }: { children: React.ReactNode }) {
 export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState("24:00:00");
   const [potentialEarning, setPotentialEarning] = useState(0);
-  const { balance, investments } = useAuth();
+  const { balance, investments, companyData } = useAuth();
   
-  const [companies, setCompanies] = useState(initialCompanies);
   const router = useRouter();
 
   const countdownState = useRef({
     endTime: 0,
     intervalId: null as NodeJS.Timeout | null,
-    marketIntervalId: null as NodeJS.Timeout | null,
   });
 
   const totalInvested = useMemo(() => {
@@ -167,29 +157,8 @@ export default function HomePage() {
     updateTimers(); 
     countdownState.current.intervalId = setInterval(updateTimers, 1000);
     
-    countdownState.current.marketIntervalId = setInterval(() => {
-        setCompanies(prevCompanies => 
-            prevCompanies.map(c => {
-                // Fluctuation logic: small random change
-                const fluctuation = (Math.random() - 0.5) * 0.25; // smaller, more frequent changes
-                let newPrice = c.price + fluctuation;
-
-                // Clamp the price between a realistic min (e.g., 2) and max (10)
-                if (newPrice > 10) {
-                    newPrice = 10 - (Math.random() * 0.1); // if it hits max, bring it down slightly
-                } else if (newPrice < 2) {
-                    newPrice = 2 + (Math.random() * 0.1); // if it hits min, bring it up slightly
-                }
-
-                const change = newPrice - c.price;
-                return { ...c, price: newPrice, change: change };
-            })
-        );
-    }, 3000); 
-
     return () => {
         if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
-        if (countdownState.current.marketIntervalId) clearInterval(countdownState.current.marketIntervalId);
     };
   }, [balance, totalInvested]); 
 
@@ -249,7 +218,7 @@ export default function HomePage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {companies.map(company => (
+                        {companyData.map(company => (
                              <TableRow key={company.id} onClick={() => router.push(`/shares/${company.id}`)} className="cursor-pointer">
                                 <TableCell className="font-medium">{company.name}</TableCell>
                                 <TableCell className="text-right font-mono">৳{company.price.toFixed(2)}</TableCell>
