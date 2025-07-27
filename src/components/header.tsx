@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, LogOut, Bell, Sun, Moon } from "lucide-react";
+import { UserCircle, LogOut, Sun, Moon, MessageSquare } from "lucide-react";
 import { SidebarTrigger, useSidebar } from "./ui/sidebar";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
@@ -53,10 +53,14 @@ export function Header({ children }: { children?: React.ReactNode }) {
             <span className="sr-only">Toggle theme</span>
           </Button>
 
-          <Button variant="outline" size="icon">
-            <Bell className="h-[1.2rem] w-[1.2rem]" />
-            <span className="sr-only">Toggle notifications</span>
-          </Button>
+          <Link href="/chat" passHref>
+            <Button variant="outline" size="icon" asChild>
+                <div>
+                    <MessageSquare className="h-[1.2rem] w-[1.2rem]" />
+                    <span className="sr-only">Open Chat</span>
+                </div>
+            </Button>
+          </Link>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

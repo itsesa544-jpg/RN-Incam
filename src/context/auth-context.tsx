@@ -33,6 +33,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   balance: number;
+  userId: string;
   referralStats: ReferralStats;
   assets: Asset[];
   investments: Investment[];
@@ -52,6 +53,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const USER_STORAGE_KEY = "app_user";
+const USER_ID_STORAGE_KEY = "app_user_id";
 const BALANCE_STORAGE_KEY = "app_balance";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const INVESTMENTS_STORAGE_KEY = "app_investments";
@@ -126,10 +128,16 @@ const generateInitialAssets = (): Asset[] => {
     return assets;
 };
 
+// Function to generate a random 6-digit string
+const generateUserId = () => {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+};
+
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const [user, setUser] = useState<User | null>(null);
+  const [userId, setUserId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState<number>(0);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
@@ -148,6 +156,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (storedUser) {
         const currentUser = JSON.parse(storedUser);
         setUser(currentUser);
+        
+        const storedUserId = localStorage.getItem(USER_ID_STORAGE_KEY);
+        setUserId(storedUserId || "");
       
         const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
         setBalance(storedBalance ? parseFloat(storedBalance) : 1000);
@@ -188,31 +199,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const total = investments.reduce((acc, inv) => acc + inv.amount, 0);
     setTotalInvested(total);
 
-    // For simplicity, let's assume a fixed 10% daily return on total investment
-    const profit = total * 0.10;
+    const profit = investments.reduce((acc, inv) => {
+        const purchaseTime = new Date(inv.purchaseDate).getTime();
+        const now = new Date().getTime();
+        const hoursPassed = (now - purchaseTime) / (1000 * 60 * 60);
+        // Assuming 10% return over 24 hours, so 0.10/24 per hour.
+        const hourlyRate = 0.10 / 24;
+        return acc + (inv.amount * hourlyRate * hoursPassed);
+    }, 0);
     setDailyProfit(profit);
-    
-    // Clear previous interval if it exists
-    if (dailyEarningIntervalRef.current) {
-      clearInterval(dailyEarningIntervalRef.current);
-    }
-    
-    // If there are investments, start the 24-hour cycle to add profit
-    if (total > 0) {
-      dailyEarningIntervalRef.current = setInterval(() => {
-        updateBalance(profit);
-        toast({
-          title: "Daily Earnings Added!",
-          description: `You've earned ৳${profit.toFixed(2)} from your investments.`
-        });
-      }, 24 * 60 * 60 * 1000); // 24 hours
-    }
-
-    return () => {
-      if (dailyEarningIntervalRef.current) {
-        clearInterval(dailyEarningIntervalRef.current);
-      }
-    };
   }, [investments]);
 
   // Effect for market simulation
@@ -239,17 +234,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 
   const login = (userData: User) => {
+    const newUserId = generateUserId();
     const initialBalance = 1000;
     const initialStats = { clicks: 0, signups: 0 };
     const initialAssets = generateInitialAssets();
 
     setUser(userData);
+    setUserId(newUserId);
     setBalance(initialBalance);
     setReferralStats(initialStats);
     setAssets(initialAssets);
     setInvestments([]);
 
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
+    localStorage.setItem(USER_ID_STORAGE_KEY, newUserId);
     localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
     localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
     localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
@@ -258,10 +256,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     setUser(null);
+    setUserId("");
     setBalance(0);
     setReferralStats({ clicks: 0, signups: 0 });
     setInvestments([]);
     localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem(USER_ID_STORAGE_KEY);
     localStorage.removeItem(BALANCE_STORAGE_KEY);
     localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
     localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
@@ -327,15 +327,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     
-    // For simplicity, just return the invested amount without profit/loss
-    updateBalance(investment.amount);
+    const purchaseTime = new Date(investment.purchaseDate).getTime();
+    const now = new Date().getTime();
+    const hoursPassed = (now - purchaseTime) / (1000 * 60 * 60);
+    const hourlyRate = 0.10 / 24;
+    const profit = investment.amount * hourlyRate * hoursPassed;
+    
+    // Return original amount plus profit
+    updateBalance(investment.amount + profit);
 
     setInvestments(prev => {
       const updatedInvestments = prev.filter(inv => inv.assetId !== assetId);
       localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(updatedInvestments));
       return updatedInvestments;
     });
-    toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName}.` });
+    toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName} and earned a profit of ৳${profit.toFixed(2)}.` });
   };
 
   const getAssetById = useCallback((id: string) => {
@@ -359,6 +365,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login,
     logout,
     balance,
+    userId,
     updateBalance,
     referralStats,
     incrementReferralClicks,
@@ -387,5 +394,3 @@ export function useAuth() {
   }
   return context;
 }
-
-    

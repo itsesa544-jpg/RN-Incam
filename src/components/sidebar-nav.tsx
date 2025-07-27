@@ -17,6 +17,7 @@ import {
   LandPlot,
   Briefcase,
   TrendingUp,
+  MessageSquare,
 } from "lucide-react";
 
 const navItems = [
@@ -27,6 +28,7 @@ const navItems = [
   { href: "/investments", label: "Investments", icon: Briefcase },
   { href: "/earnings", label: "Earnings", icon: DollarSign },
   { href: "/referral", label: "Referral", icon: Share2 },
+  { href: "/chat", label: "Chat", icon: MessageSquare },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
@@ -63,5 +65,3 @@ export function SidebarNav() {
     </SidebarMenu>
   );
 }
-
-    

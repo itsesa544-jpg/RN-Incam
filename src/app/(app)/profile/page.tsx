@@ -23,7 +23,7 @@ const dailyTransactions = [
 ];
 
 export default function ProfilePage() {
-  const { user, balance } = useAuth();
+  const { user, balance, userId } = useAuth();
   const { toast } = useToast();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -36,17 +36,17 @@ export default function ProfilePage() {
     return `${window.location.origin}/signup?ref=${code}`;
   }, [user]);
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(referralLink).then(() => {
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
       toast({
         title: "Copied to clipboard!",
-        description: "Your referral link has been copied.",
+        description: `Your ID has been copied.`,
       });
     }, (err) => {
         toast({
             variant: "destructive",
             title: "Failed to copy",
-            description: "Could not copy the link to your clipboard.",
+            description: "Could not copy the ID to your clipboard.",
         });
     });
   };
@@ -114,7 +114,12 @@ export default function ProfilePage() {
 
       <div className="text-center">
         <h1 className="text-2xl font-bold">{userName}</h1>
-        <p className="text-muted-foreground">{user.identifier}</p>
+        <div className="text-muted-foreground flex items-center gap-2">
+            <span>ID: {userId}</span>
+            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(userId)}>
+                <Copy className="h-4 w-4" />
+            </Button>
+        </div>
       </div>
 
       <Card className="w-full max-w-md text-center">
@@ -165,7 +170,7 @@ export default function ProfilePage() {
         <CardContent className="space-y-4">
              <div className="flex w-full items-center space-x-2">
                 <Input type="text" value={referralLink} readOnly className="bg-muted border-none"/>
-                <Button size="icon" variant="outline" onClick={copyToClipboard}>
+                <Button size="icon" variant="outline" onClick={() => copyToClipboard(referralLink)}>
                     <Copy className="h-4 w-4" />
                 </Button>
                  <Button size="icon" variant="outline">
