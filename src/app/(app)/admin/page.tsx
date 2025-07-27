@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth, DepositRequest } from '@/context/auth-context';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Check, X } from 'lucide-react';
+import { Check, X, ArrowLeft } from 'lucide-react';
 
 const BkashIcon = () => (
     <svg width="24" height="24" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
@@ -32,11 +32,11 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const { toast } = useToast();
   const router = useRouter();
-  const { depositRequests, handleDepositRequest } = useAuth();
+  const { depositRequests, handleDepositRequest, loading } = useAuth();
   
   const pendingRequests = depositRequests.filter(req => req.status === 'pending');
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (sessionStorage.getItem('adminAuthenticated') === 'true') {
       setIsAuthenticated(true);
     }
@@ -58,6 +58,10 @@ export default function AdminPage() {
     sessionStorage.removeItem('adminAuthenticated');
     router.push('/');
   };
+
+  if (loading) {
+    return <div className="flex h-screen items-center justify-center">Loading Admin Panel...</div>;
+  }
 
   if (!isAuthenticated) {
      return (
@@ -104,8 +108,17 @@ export default function AdminPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-        <Button onClick={handleLogout} variant="outline">Logout</Button>
+        <div>
+            <h1 className="text-3xl font-bold">Admin Dashboard</h1>
+            <p className="text-muted-foreground">Manage your application.</p>
+        </div>
+        <div className="space-x-2">
+             <Button onClick={() => router.push('/')} variant="outline">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to App
+            </Button>
+            <Button onClick={handleLogout} variant="destructive">Logout</Button>
+        </div>
       </div>
       <Card>
         <CardHeader>
@@ -120,6 +133,7 @@ export default function AdminPage() {
                 <TableHeader>
                     <TableRow>
                         <TableHead>User ID</TableHead>
+                        <TableHead>User Identifier</TableHead>
                         <TableHead>Amount</TableHead>
                         <TableHead>Method</TableHead>
                         <TableHead>Trx ID</TableHead>
@@ -131,6 +145,7 @@ export default function AdminPage() {
                     {pendingRequests.map((req) => (
                         <TableRow key={req.id}>
                             <TableCell className="font-mono">{req.userId}</TableCell>
+                            <TableCell>{req.userIdentifier}</TableCell>
                             <TableCell className="font-medium">৳{req.amount.toFixed(2)}</TableCell>
                             <TableCell>
                                 <div className="flex items-center gap-2">
@@ -162,3 +177,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

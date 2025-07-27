@@ -62,7 +62,7 @@ interface AuthContextType {
   toggleFavorite: (id: string) => void;
   login: (user: User) => void;
   logout: () => void;
-  updateBalance: (amount: number) => void;
+  updateBalance: (amount: number, mode?: AccountMode) => void;
   updateAvatar: (url: string) => void;
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
@@ -78,7 +78,7 @@ const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const ASSETS_STORAGE_KEY = "app_assets";
 const ACCOUNT_MODE_KEY = "app_account_mode";
-const DEPOSIT_REQUESTS_KEY = "app_deposit_requests";
+const DEPOSIT_REQUESTS_KEY = "app_deposit_requests_all_users"; // Changed key for clarity
 
 const REAL_BALANCE_KEY = "app_real_balance";
 const REAL_INVESTMENTS_KEY = "app_real_investments";
@@ -195,14 +195,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const storedMode = localStorage.getItem(ACCOUNT_MODE_KEY) as AccountMode | null;
         setAccountModeState(storedMode || 'real');
         
-        setRealBalance(parseFloat(localStorage.getItem(REAL_BALANCE_KEY) || "0"));
-        setRealInvestments(JSON.parse(localStorage.getItem(REAL_INVESTMENTS_KEY) || "[]"));
+        const userRealBalanceKey = `${REAL_BALANCE_KEY}_${parsedUser.identifier}`;
+        const userRealInvestmentsKey = `${REAL_INVESTMENTS_KEY}_${parsedUser.identifier}`;
+        const userDemoBalanceKey = `${DEMO_BALANCE_KEY}_${parsedUser.identifier}`;
+        const userDemoInvestmentsKey = `${DEMO_INVESTMENTS_KEY}_${parsedUser.identifier}`;
+        const userAvatarKey = `${AVATAR_STORAGE_KEY}_${parsedUser.identifier}`;
+        const userReferralKey = `${REFERRAL_STATS_STORAGE_KEY}_${parsedUser.identifier}`;
 
-        setDemoBalance(parseFloat(localStorage.getItem(DEMO_BALANCE_KEY) || "10000"));
-        setDemoInvestments(JSON.parse(localStorage.getItem(DEMO_INVESTMENTS_KEY) || "[]"));
+        setRealBalance(parseFloat(localStorage.getItem(userRealBalanceKey) || "0"));
+        setRealInvestments(JSON.parse(localStorage.getItem(userRealInvestmentsKey) || "[]"));
 
-        setAvatarUrl(localStorage.getItem(AVATAR_STORAGE_KEY));
-        setReferralStats(JSON.parse(localStorage.getItem(REFERRAL_STATS_STORAGE_KEY) || '{"clicks": 0, "signups": 0}'));
+        setDemoBalance(parseFloat(localStorage.getItem(userDemoBalanceKey) || "10000"));
+        setDemoInvestments(JSON.parse(localStorage.getItem(userDemoInvestmentsKey) || "[]"));
+
+        setAvatarUrl(localStorage.getItem(userAvatarKey));
+        setReferralStats(JSON.parse(localStorage.getItem(userReferralKey) || '{"clicks": 0, "signups": 0}'));
+        
+        // Global data
         setAssets(JSON.parse(localStorage.getItem(ASSETS_STORAGE_KEY) || "[]"));
         setDepositRequests(JSON.parse(localStorage.getItem(DEPOSIT_REQUESTS_KEY) || "[]"));
         
@@ -213,8 +222,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Failed to parse data from localStorage", error);
-      localStorage.clear();
-      window.location.reload();
     }
     setLoading(false);
   }, []);
@@ -251,6 +258,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initialDemoBalance = 10000;
     const initialAssets = generateInitialAssets();
     const initialStats = { clicks: 0, signups: 0 };
+    
+    const userRealBalanceKey = `${REAL_BALANCE_KEY}_${userData.identifier}`;
+    const userRealInvestmentsKey = `${REAL_INVESTMENTS_KEY}_${userData.identifier}`;
+    const userDemoBalanceKey = `${DEMO_BALANCE_KEY}_${userData.identifier}`;
+    const userDemoInvestmentsKey = `${DEMO_INVESTMENTS_KEY}_${userData.identifier}`;
+    const userAvatarKey = `${AVATAR_STORAGE_KEY}_${userData.identifier}`;
+    const userReferralKey = `${REFERRAL_STATS_STORAGE_KEY}_${userData.identifier}`;
 
     setUser(userData);
     setUserId(newUserId);
@@ -263,20 +277,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setDemoBalance(initialDemoBalance);
     setDemoInvestments([]);
     setAccountMode('real');
-    setDepositRequests([]);
-
+    
+    // Per-user data
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     localStorage.setItem(USER_ID_STORAGE_KEY, newUserId);
-    localStorage.removeItem(AVATAR_STORAGE_KEY);
-    localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
-    localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+    localStorage.removeItem(userAvatarKey);
+    localStorage.setItem(userReferralKey, JSON.stringify(initialStats));
     localStorage.setItem(ACCOUNT_MODE_KEY, 'real');
-
-    localStorage.setItem(REAL_BALANCE_KEY, String(initialRealBalance));
-    localStorage.setItem(REAL_INVESTMENTS_KEY, JSON.stringify([]));
-    localStorage.setItem(DEMO_BALANCE_KEY, String(initialDemoBalance));
-    localStorage.setItem(DEMO_INVESTMENTS_KEY, JSON.stringify([]));
-    localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify([]));
+    localStorage.setItem(userRealBalanceKey, String(initialRealBalance));
+    localStorage.setItem(userRealInvestmentsKey, JSON.stringify([]));
+    localStorage.setItem(userDemoBalanceKey, String(initialDemoBalance));
+    localStorage.setItem(userDemoInvestmentsKey, JSON.stringify([]));
+    
+    // Global data
+    localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
+    
+    // For this simulation, we clear all deposit requests on new user login
+    localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify([])); 
+    setDepositRequests([]);
   };
 
   const logout = () => {
@@ -288,39 +306,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRealInvestments([]);
     setDemoBalance(10000);
     setDemoInvestments([]);
-    setDepositRequests([]);
-
-    const keysToRemove = [
-        USER_STORAGE_KEY, USER_ID_STORAGE_KEY, AVATAR_STORAGE_KEY, 
-        REFERRAL_STATS_STORAGE_KEY, ACCOUNT_MODE_KEY, DEPOSIT_REQUESTS_KEY,
-        REAL_BALANCE_KEY, REAL_INVESTMENTS_KEY,
-        DEMO_BALANCE_KEY, DEMO_INVESTMENTS_KEY
-    ];
-    keysToRemove.forEach(key => localStorage.removeItem(key));
+    
+    // Only remove general keys, user-specific data can remain
+    localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem(USER_ID_STORAGE_KEY);
+    localStorage.removeItem(ACCOUNT_MODE_KEY);
   };
   
-  const updateBalance = (amount: number, mode: AccountMode = accountMode) => {
-      if (mode === 'real') {
-          setRealBalance(prev => {
-              const newBalance = prev + amount;
-              localStorage.setItem(REAL_BALANCE_KEY, String(newBalance));
-              return newBalance;
-          });
-      } else { 
-          setDemoBalance(prev => {
-              const newBalance = prev + amount;
-              localStorage.setItem(DEMO_BALANCE_KEY, String(newBalance));
-              return newBalance;
-          });
-      }
+  const updateBalance = (amount: number, mode: AccountMode = accountMode, targetUserIdentifier?: string) => {
+    const identifier = targetUserIdentifier || user?.identifier;
+    if (!identifier) return;
+
+    const balanceKey = mode === 'real' ? `${REAL_BALANCE_KEY}_${identifier}` : `${DEMO_BALANCE_KEY}_${identifier}`;
+    
+    // If updating current user, update state as well
+    if (identifier === user?.identifier) {
+        const setBalance = mode === 'real' ? setRealBalance : setDemoBalance;
+        setBalance(prev => {
+            const newBalance = prev + amount;
+            localStorage.setItem(balanceKey, String(newBalance));
+            return newBalance;
+        });
+    } else { // If updating another user (e.g. from admin panel), just update localStorage
+        const currentBalance = parseFloat(localStorage.getItem(balanceKey) || (mode === 'demo' ? "10000" : "0"));
+        const newBalance = currentBalance + amount;
+        localStorage.setItem(balanceKey, String(newBalance));
+    }
   };
 
   const updateAvatar = (url: string) => {
+    if (!user) return;
     setAvatarUrl(url);
-    localStorage.setItem(AVATAR_STORAGE_KEY, url);
+    localStorage.setItem(`${AVATAR_STORAGE_KEY}_${user.identifier}`, url);
   };
 
   const addInvestment = (assetId: string, amount: number) => {
+    if (!user) return;
     const asset = assets.find(a => a.id === assetId);
     if (!asset) {
       toast({ variant: "destructive", title: "Asset not found" });
@@ -340,24 +361,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     updateBalance(-amount);
     
-    if (accountMode === 'real') {
-        setRealInvestments(prev => {
-            const updated = [...prev, newInvestment];
-            localStorage.setItem(REAL_INVESTMENTS_KEY, JSON.stringify(updated));
-            return updated;
-        });
-    } else {
-        setDemoInvestments(prev => {
-            const updated = [...prev, newInvestment];
-            localStorage.setItem(DEMO_INVESTMENTS_KEY, JSON.stringify(updated));
-            return updated;
-        });
-    }
+    const investmentsKey = accountMode === 'real' ? `${REAL_INVESTMENTS_KEY}_${user.identifier}` : `${DEMO_INVESTMENTS_KEY}_${user.identifier}`;
+    const setInvestments = accountMode === 'real' ? setRealInvestments : setDemoInvestments;
+
+    setInvestments(prev => {
+        const updated = [...prev, newInvestment];
+        localStorage.setItem(investmentsKey, JSON.stringify(updated));
+        return updated;
+    });
 
     toast({ title: "Investment Successful!", description: `You invested ৳${amount} in ${asset.name} (${accountMode} mode).` });
   };
 
   const sellInvestment = (assetId: string) => {
+    if (!user) return;
     const investment = investments.find(inv => inv.assetId === assetId);
     if (!investment) {
        toast({ variant: "destructive", title: "Investment not found" });
@@ -372,20 +389,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const profit = investment.amount * hourlyRate * durationHours;
     
     updateBalance(investment.amount + profit);
+    
+    const investmentsKey = accountMode === 'real' ? `${REAL_INVESTMENTS_KEY}_${user.identifier}` : `${DEMO_INVESTMENTS_KEY}_${user.identifier}`;
+    const setInvestments = accountMode === 'real' ? setRealInvestments : setDemoInvestments;
 
-    if (accountMode === 'real') {
-        setRealInvestments(prev => {
-            const updated = prev.filter(inv => inv.assetId !== assetId);
-            localStorage.setItem(REAL_INVESTMENTS_KEY, JSON.stringify(updated));
-            return updated;
-        });
-    } else {
-        setDemoInvestments(prev => {
-            const updated = prev.filter(inv => inv.assetId !== assetId);
-            localStorage.setItem(DEMO_INVESTMENTS_KEY, JSON.stringify(updated));
-            return updated;
-        });
-    }
+    setInvestments(prev => {
+        const updated = prev.filter(inv => inv.assetId !== assetId);
+        localStorage.setItem(investmentsKey, JSON.stringify(updated));
+        return updated;
+    });
 
     toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName} and earned a profit of ৳${profit.toFixed(2)}.` });
   };
@@ -415,42 +427,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         status: 'pending',
         date: new Date().toISOString(),
     };
-    setDepositRequests(prev => {
-        const updated = [...prev, newRequest];
-        localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updated));
-        return updated;
-    });
+    const allRequests = JSON.parse(localStorage.getItem(DEPOSIT_REQUESTS_KEY) || "[]");
+    const updatedRequests = [...allRequests, newRequest];
+    localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updatedRequests));
+    setDepositRequests(updatedRequests);
   };
 
   const handleDepositRequest = (requestId: string, newStatus: 'approved' | 'rejected') => {
+      const allRequests: DepositRequest[] = JSON.parse(localStorage.getItem(DEPOSIT_REQUESTS_KEY) || "[]");
       let requestToHandle: DepositRequest | undefined;
-      
-      setDepositRequests(prev => {
-          const updated = prev.map(req => {
-              if (req.id === requestId) {
-                  requestToHandle = { ...req, status: newStatus };
-                  return requestToHandle;
-              }
-              return req;
-          });
-          localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updated));
-          return updated;
+
+      const updatedRequests = allRequests.map(req => {
+          if (req.id === requestId) {
+              requestToHandle = { ...req, status: newStatus };
+              return requestToHandle;
+          }
+          return req;
       });
 
+      localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updatedRequests));
+      setDepositRequests(updatedRequests);
+
       if (requestToHandle && newStatus === 'approved') {
-          // This is a simulation. In a real app, you'd look up the user by `requestToHandle.userId`
-          // and update their balance. Here, we assume the admin is approving for the currently logged-in user.
-          // This logic would need to change in a multi-user backend scenario.
-          updateBalance(requestToHandle.amount, 'real');
+          updateBalance(requestToHandle.amount, 'real', requestToHandle.userIdentifier);
           toast({
               title: "Deposit Approved",
-              description: `৳${requestToHandle.amount} has been added to the user's real balance.`
+              description: `৳${requestToHandle.amount} has been added to ${requestToHandle.userIdentifier}'s real balance.`
           });
       } else if (requestToHandle && newStatus === 'rejected') {
           toast({
               variant: "destructive",
               title: "Deposit Rejected",
-              description: `The deposit request for ৳${requestToHandle.amount} has been rejected.`
+              description: `The deposit request for ৳${requestToHandle.amount} from ${requestToHandle.userIdentifier} has been rejected.`
           });
       }
   };
@@ -497,3 +505,5 @@ export function useAuth() {
   }
   return context;
 }
+
+    

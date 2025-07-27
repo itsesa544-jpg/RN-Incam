@@ -62,12 +62,23 @@ function BottomNavBar() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !user) {
       router.push("/login");
     }
   }, [user, loading, router]);
+  
+  if (pathname === '/admin') {
+     return (
+       <div className="flex-1 p-4 md:p-6 lg:p-8">
+            {children}
+            <Toaster />
+       </div>
+     );
+  }
+
 
   if (loading || !user) {
     return (
@@ -100,3 +111,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
+
+    

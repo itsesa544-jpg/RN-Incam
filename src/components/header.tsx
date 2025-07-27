@@ -43,8 +43,10 @@ export function Header({ children }: { children?: React.ReactNode }) {
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") || "dark";
-    setTheme(storedTheme);
-    document.documentElement.className = storedTheme;
+    if (storedTheme) {
+      setTheme(storedTheme);
+      document.documentElement.className = storedTheme;
+    }
   }, []);
 
   const toggleTheme = () => {
@@ -56,7 +58,6 @@ export function Header({ children }: { children?: React.ReactNode }) {
   
   const handleIconClick = () => {
     // This is the gatekeeper. We always open the login dialog.
-    // The user's intent (theme change vs admin login) is decided inside the dialog logic.
     setAdminLoginOpen(true);
   }
 
@@ -72,16 +73,22 @@ export function Header({ children }: { children?: React.ReactNode }) {
     }
   };
   
-  const handleDialogClose = () => {
-    // This function is called when the dialog is closed without logging in.
-    // We check if the inputs were empty. If so, we assume the user wanted to change theme.
-    if (!username && !password) {
-        toggleTheme();
+  const handleDialogClose = (isOpen: boolean) => {
+    if (!isOpen) {
+      // This condition triggers when the dialog is closed.
+      // We check if inputs were empty. If they were, the user likely wanted to change the theme.
+      // If they were not empty, they attempted a login, so we don't toggle the theme.
+      if (!username && !password) {
+          toggleTheme();
+      }
+      setAdminLoginOpen(false);
+      // Reset fields for the next time the dialog is opened.
+      setUsername('');
+      setPassword('');
+    } else {
+      // This is when the dialog opens.
+      setAdminLoginOpen(true);
     }
-    setAdminLoginOpen(false);
-    // Reset fields for next time
-    setUsername('');
-    setPassword('');
   }
 
   const handleLogout = () => {
@@ -142,13 +149,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
         </div>
       </header>
 
-      <Dialog open={adminLoginOpen} onOpenChange={(isOpen) => {
-        if (!isOpen) {
-            handleDialogClose();
-        } else {
-            setAdminLoginOpen(true);
-        }
-      }}>
+      <Dialog open={adminLoginOpen} onOpenChange={handleDialogClose}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>Admin Login</DialogTitle>
@@ -159,27 +160,29 @@ export function Header({ children }: { children?: React.ReactNode }) {
           <form onSubmit={handleAdminLogin}>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="username" className="text-right">
+                <Label htmlFor="username-admin" className="text-right">
                   Username
                 </Label>
                 <Input
-                  id="username"
+                  id="username-admin"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="col-span-3"
                   placeholder="01792157184"
+                  autoComplete="username"
                 />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="password" cmdk-input-wrapper="" className="text-right">
+                <Label htmlFor="password-admin" className="text-right">
                   Password
                 </Label>
                 <Input
-                  id="password"
+                  id="password-admin"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="col-span-3"
+                  autoComplete="current-password"
                 />
               </div>
             </div>
@@ -192,3 +195,5 @@ export function Header({ children }: { children?: React.ReactNode }) {
     </>
   );
 }
+
+    
