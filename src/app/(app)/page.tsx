@@ -5,28 +5,23 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { TrendingUp, Briefcase, DollarSign, ArrowRight } from "lucide-react";
+import { TrendingUp, Briefcase, DollarSign, ArrowRight, Annoyed } from "lucide-react";
 import Link from "next/link";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { useRouter } from "next/navigation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Megaphone } from "lucide-react";
 
+const ADMIN_NOTICE_KEY = "app_admin_notice";
 
 export default function HomePage() {
   const { balance, totalInvested, dailyProfit, investments } = useAuth();
   const [timeLeft, setTimeLeft] = useState("");
-  const router = useRouter();
+  const [adminNotice, setAdminNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    // Fetch admin notice from localStorage
+    const notice = localStorage.getItem(ADMIN_NOTICE_KEY);
+    setAdminNotice(notice);
+
     const calculateTimeLeft = () => {
       const now = new Date();
       const endOfDay = new Date();
@@ -45,11 +40,31 @@ export default function HomePage() {
       setTimeLeft(calculateTimeLeft());
     }, 1000);
 
-    return () => clearInterval(timer);
+    // Listen for storage changes to update notice in real-time
+    const handleStorageChange = () => {
+        const notice = localStorage.getItem(ADMIN_NOTICE_KEY);
+        setAdminNotice(notice);
+    };
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+        clearInterval(timer);
+        window.removeEventListener('storage', handleStorageChange);
+    }
   }, []);
 
   return (
     <div className="flex flex-col gap-6">
+        {adminNotice && (
+             <Alert>
+                <Megaphone className="h-4 w-4" />
+                <AlertTitle>Admin Notice</AlertTitle>
+                <AlertDescription>
+                    {adminNotice}
+                </AlertDescription>
+            </Alert>
+        )}
+
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -124,5 +139,3 @@ export default function HomePage() {
     </div>
   );
 }
-
-    

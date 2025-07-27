@@ -18,6 +18,7 @@ import {
   Briefcase,
   TrendingUp,
   MessageSquare,
+  Shield,
 } from "lucide-react";
 
 const navItems = [
@@ -30,6 +31,7 @@ const navItems = [
   { href: "/referral", label: "Referral", icon: Share2 },
   { href: "/chat", label: "Chat", icon: MessageSquare },
   { href: "/profile", label: "Profile", icon: User },
+  { href: "/admin", label: "Admin Panel", icon: Shield },
 ];
 
 export function SidebarNav() {
