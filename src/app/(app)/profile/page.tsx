@@ -85,8 +85,6 @@ export default function ProfilePage() {
     return <User className="h-12 w-12" />;
   };
 
-  const userName = user.identifier.split('@')[0];
-
   return (
     <div className="flex flex-col items-center gap-6 pt-4">
       <div className="relative">
@@ -113,7 +111,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="text-center">
-        <h1 className="text-2xl font-bold">{userName}</h1>
+        <h1 className="text-2xl font-bold">{user.identifier}</h1>
         <div className="text-muted-foreground flex items-center justify-center gap-2">
             <span>ID: {userId}</span>
             <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(userId)}>
