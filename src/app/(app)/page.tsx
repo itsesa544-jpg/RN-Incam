@@ -4,7 +4,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useAuth, Investment } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowDown, ArrowUp, TrendingUp, Briefcase, DollarSign, X } from "lucide-react";
@@ -15,73 +14,6 @@ import { useRouter } from "next/navigation";
 
 const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
 const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase
-
-function InvestmentsDialog({ children }: { children: React.ReactNode }) {
-    const { investments, sellInvestment, updateBalance } = useAuth();
-    const { toast } = useToast();
-
-    const handleSell = (investment: Investment, index: number) => {
-        // Assume a 10% profit for demo purposes
-        const profit = investment.amount * 0.10;
-        const sellAmount = investment.amount + profit;
-
-        // Add the amount back to balance
-        updateBalance(sellAmount);
-
-        // Remove the investment
-        sellInvestment(index);
-
-        toast({
-            title: "Investment Sold!",
-            description: `You sold your investment in ${investment.companyName} for ৳${sellAmount.toFixed(2)} (including profit).`,
-        });
-    };
-    
-    return (
-        <Dialog>
-            <DialogTrigger asChild>
-                {children}
-            </DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Your Investments</DialogTitle>
-                    <CardDescription>A list of all the shares you have purchased.</CardDescription>
-                </DialogHeader>
-                {investments.length > 0 ? (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Company</TableHead>
-                                <TableHead>Amount</TableHead>
-                                <TableHead className="text-right">Action</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {investments.map((investment, index) => (
-                                <TableRow key={index}>
-                                    <TableCell className="font-medium">{investment.companyName}</TableCell>
-                                    <TableCell>৳{investment.amount.toFixed(2)}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            onClick={() => handleSell(investment, index)}
-                                        >
-                                            <X className="mr-1 h-4 w-4" />
-                                            Sell
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                ) : (
-                    <p className="text-center text-muted-foreground py-4">You have not made any investments yet.</p>
-                )}
-            </DialogContent>
-        </Dialog>
-    );
-}
 
 export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState("24:00:00");
@@ -176,7 +108,7 @@ export default function HomePage() {
                     </div>
                 </CardContent>
             </Card>
-             <InvestmentsDialog>
+             <Link href="/investments" passHref>
                 <Card className="cursor-pointer">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Total Invested</CardTitle>
@@ -188,7 +120,7 @@ export default function HomePage() {
                         </div>
                     </CardContent>
                 </Card>
-            </InvestmentsDialog>
+            </Link>
         </div>
         
         <div className="flex h-64 w-full flex-col items-center justify-center gap-8 rounded-xl border border-dashed">

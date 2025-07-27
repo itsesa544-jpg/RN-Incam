@@ -15,12 +15,14 @@ import {
   Share2,
   DollarSign,
   LandPlot,
+  Briefcase,
 } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/deposit", label: "Deposit", icon: Banknote },
   { href: "/withdraw", label: "Withdraw", icon: LandPlot },
+  { href: "/investments", label: "Investments", icon: Briefcase },
   { href: "/referral", label: "Referral", icon: Share2 },
   { href: "/earnings", label: "Earnings", icon: DollarSign },
   { href: "/profile", label: "Profile", icon: User },
@@ -35,6 +37,9 @@ export function SidebarNav() {
     }
      if (href === '/earnings') {
         return pathname.startsWith('/earnings');
+    }
+    if (href === '/investments') {
+        return pathname.startsWith('/investments');
     }
     return pathname === href;
   };
