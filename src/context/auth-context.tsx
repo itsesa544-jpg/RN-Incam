@@ -51,12 +51,25 @@ const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const INVESTMENTS_STORAGE_KEY = "app_investments";
 const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
 
-const initialCompanies: CompanyData[] = Array.from({ length: 10 }, (_, i) => ({
+const companyNames = [
+  "Apple",
+  "Microsoft",
+  "Amazon",
+  "Walmart",
+  "Coca-Cola",
+  "NYSE",
+  "NASDAQ",
+  "SSE",
+  "Euronext",
+  "JPX"
+];
+
+const initialCompanies: CompanyData[] = companyNames.map((name, i) => ({
   id: i + 1,
-  name: `Company ${i + 1}`,
-  price: Math.random() * 7 + 3, // Initial price between 3 and 10
+  name: name,
+  price: Math.random() * 7 + 3,
   change: (Math.random() - 0.5) * 0.5,
-  earning: Math.random() * 1, // Individual earning potential
+  earning: Math.random() * 1,
 }));
 
 
