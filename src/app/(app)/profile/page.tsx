@@ -23,9 +23,8 @@ const dailyTransactions = [
 ];
 
 export default function ProfilePage() {
-  const { user, balance, userId } = useAuth();
+  const { user, balance, userId, avatarUrl, updateAvatar } = useAuth();
   const { toast } = useToast();
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
@@ -60,7 +59,8 @@ export default function ProfilePage() {
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setAvatarUrl(reader.result as string);
+        const result = reader.result as string;
+        updateAvatar(result);
          toast({
             title: "Profile picture updated!",
             description: "Your new picture has been saved.",

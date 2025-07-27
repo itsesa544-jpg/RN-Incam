@@ -1,9 +1,10 @@
 
 'use server';
 /**
- * @fileOverview An AI flow to generate admin notices.
+ * @fileOverview An AI flow to generate admin notices and chat responses.
  *
  * - generateAdminNotice - A function that generates a notice for app users.
+ * - generateChatResponse - A function that generates a response for the chat.
  * - AdminNoticeInput - The input type for the generateAdminNotice function.
  * - AdminNoticeOutput - The return type for the generateAdminNotice function.
  */
@@ -29,7 +30,7 @@ export async function generateAdminNotice(
   return generateAdminNoticeFlow(input);
 }
 
-const prompt = ai.definePrompt({
+const generateAdminNoticePrompt = ai.definePrompt({
   name: 'generateAdminNoticePrompt',
   input: {schema: AdminNoticeInputSchema},
   output: {schema: AdminNoticeOutputSchema},
@@ -48,7 +49,47 @@ const generateAdminNoticeFlow = ai.defineFlow(
     outputSchema: AdminNoticeOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    const {output} = await generateAdminNoticePrompt(input);
     return output!;
   }
 );
+
+
+// New Chatbot Flow
+const ChatInputSchema = z.object({
+  message: z.string().describe('The user message in the chat.'),
+});
+export type ChatInput = z.infer<typeof ChatInputSchema>;
+
+const ChatOutputSchema = z.object({
+  response: z
+    .string()
+    .describe('The AI assistant\'s response to the user.'),
+});
+export type ChatOutput = z.infer<typeof ChatOutputSchema>;
+
+export async function generateChatResponse(input: ChatInput): Promise<ChatOutput> {
+    return chatFlow(input);
+}
+
+const chatPrompt = ai.definePrompt({
+    name: 'chatPrompt',
+    input: { schema: ChatInputSchema },
+    output: { schema: ChatOutputSchema },
+    prompt: `You are an AI assistant in a global chat for an investment app. Your name is Admin.
+    Your role is to be helpful and answer user questions about investing in a simple and clear way.
+    Keep your responses concise and friendly. The conversation is in Bengali.
+
+    User's message: {{{message}}}
+    
+    Generate a helpful response.`
+});
+
+const chatFlow = ai.defineFlow({
+    name: 'chatFlow',
+    inputSchema: ChatInputSchema,
+    outputSchema: ChatOutputSchema,
+}, async (input) => {
+    const { output } = await chatPrompt(input);
+    return output!;
+});

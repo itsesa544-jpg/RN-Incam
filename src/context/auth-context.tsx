@@ -34,6 +34,7 @@ interface AuthContextType {
   loading: boolean;
   balance: number;
   userId: string;
+  avatarUrl: string | null;
   referralStats: ReferralStats;
   assets: Asset[];
   investments: Investment[];
@@ -44,6 +45,7 @@ interface AuthContextType {
   login: (user: User) => void;
   logout: () => void;
   updateBalance: (amount: number) => void;
+  updateAvatar: (url: string) => void;
   incrementReferralClicks: () => void;
   incrementReferralSignups: () => void;
   addInvestment: (assetId: string, amount: number) => void;
@@ -55,6 +57,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const USER_STORAGE_KEY = "app_user";
 const USER_ID_STORAGE_KEY = "app_user_id";
 const BALANCE_STORAGE_KEY = "app_balance";
+const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const INVESTMENTS_STORAGE_KEY = "app_investments";
 const ASSETS_STORAGE_KEY = "app_assets";
@@ -140,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState<number>(0);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [assets, setAssets] = useState<Asset[]>([]);
   const [investments, setInvestments] = useState<Investment[]>([]);
@@ -162,6 +166,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
         const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
         setBalance(storedBalance ? parseFloat(storedBalance) : 1000);
+        
+        const storedAvatarUrl = localStorage.getItem(AVATAR_STORAGE_KEY);
+        setAvatarUrl(storedAvatarUrl);
   
         const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
         setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
@@ -199,14 +206,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const total = investments.reduce((acc, inv) => acc + inv.amount, 0);
     setTotalInvested(total);
 
-    const profit = investments.reduce((acc, inv) => {
-        const purchaseTime = new Date(inv.purchaseDate).getTime();
-        const now = new Date().getTime();
-        const hoursPassed = (now - purchaseTime) / (1000 * 60 * 60);
-        // Assuming 10% return over 24 hours, so 0.10/24 per hour.
-        const hourlyRate = 0.10 / 24;
-        return acc + (inv.amount * hourlyRate * hoursPassed);
-    }, 0);
+    // Calculate profit based on a fixed 10% daily return for demo purposes
+    const profit = total * 0.10;
     setDailyProfit(profit);
   }, [investments]);
 
@@ -242,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
     setUserId(newUserId);
     setBalance(initialBalance);
+    setAvatarUrl(null);
     setReferralStats(initialStats);
     setAssets(initialAssets);
     setInvestments([]);
@@ -249,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     localStorage.setItem(USER_ID_STORAGE_KEY, newUserId);
     localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
+    localStorage.removeItem(AVATAR_STORAGE_KEY);
     localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
     localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
     localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify([]));
@@ -258,11 +261,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setUserId("");
     setBalance(0);
+    setAvatarUrl(null);
     setReferralStats({ clicks: 0, signups: 0 });
     setInvestments([]);
     localStorage.removeItem(USER_STORAGE_KEY);
     localStorage.removeItem(USER_ID_STORAGE_KEY);
     localStorage.removeItem(BALANCE_STORAGE_KEY);
+    localStorage.removeItem(AVATAR_STORAGE_KEY);
     localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
     localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
   };
@@ -273,6 +278,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem(BALANCE_STORAGE_KEY, String(newBalance));
           return newBalance;
       });
+  };
+
+  const updateAvatar = (url: string) => {
+    setAvatarUrl(url);
+    localStorage.setItem(AVATAR_STORAGE_KEY, url);
   };
 
   const incrementReferralClicks = () => {
@@ -327,11 +337,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     
-    const purchaseTime = new Date(investment.purchaseDate).getTime();
-    const now = new Date().getTime();
-    const hoursPassed = (now - purchaseTime) / (1000 * 60 * 60);
-    const hourlyRate = 0.10 / 24;
-    const profit = investment.amount * hourlyRate * hoursPassed;
+    // For simplicity, we assume a fixed 10% profit on selling.
+    const profit = investment.amount * 0.10;
     
     // Return original amount plus profit
     updateBalance(investment.amount + profit);
@@ -366,6 +373,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout,
     balance,
     userId,
+    avatarUrl,
+    updateAvatar,
     updateBalance,
     referralStats,
     incrementReferralClicks,

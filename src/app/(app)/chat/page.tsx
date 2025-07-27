@@ -1,46 +1,89 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Search, Send, User } from 'lucide-react';
+import { ArrowLeft, Search, Send, User, Bot } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { generateChatResponse } from '@/ai/flows/generate-admin-notice';
+import { useToast } from '@/hooks/use-toast';
 
 // Mock messages
-const mockMessages = [
+const initialMessages = [
   { id: 1, sender: { id: '123456', name: 'Alice' }, text: 'Hey everyone, how is the market today?' },
   { id: 2, sender: { id: '789012', name: 'Bob' }, text: 'Looks volatile! I am betting on Gold.' },
-  { id: 3, sender: { id: 'currentUser', name: 'You' }, text: 'I agree, Gold seems like a good choice. I just invested.' },
+  { id: 3, sender: { id: 'admin', name: 'Admin', isAi: true }, text: 'Welcome to the chat! Remember to invest wisely. Ask me if you have any questions about how investing works.' },
   { id: 4, sender: { id: '345678', name: 'Charlie' }, text: 'I am thinking about crypto. BTC/USD is looking interesting.' },
-  { id: 5, sender: { id: '901234', name: 'David' }, text: 'Be careful with crypto, it can be very unpredictable.' },
 ];
 
 export default function ChatPage() {
   const router = useRouter();
-  const { userId, user } = useAuth();
-  const [messages, setMessages] = useState(mockMessages);
+  const { userId, user, avatarUrl } = useAuth();
+  const { toast } = useToast();
+  const [messages, setMessages] = useState(initialMessages);
   const [newMessage, setNewMessage] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  
+  const scrollToBottom = () => {
+    // We need to find the actual viewport div inside the ScrollArea component
+    const viewport = scrollAreaRef.current?.querySelector('div[data-radix-scroll-area-viewport]');
+    if (viewport) {
+      viewport.scrollTop = viewport.scrollHeight;
+    }
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newMessage.trim() === '') return;
+    if (newMessage.trim() === '' || isTyping) return;
 
-    const message = {
+    const userMessage = {
       id: messages.length + 1,
       sender: { id: 'currentUser', name: 'You' },
       text: newMessage,
     };
 
-    setMessages([...messages, message]);
+    setMessages(prev => [...prev, userMessage]);
     setNewMessage('');
-    // In a real app, you would send the message to a server here.
+    setIsTyping(true);
+
+    try {
+        const aiResponse = await generateChatResponse({ message: newMessage });
+        const adminMessage = {
+            id: messages.length + 2,
+            sender: { id: 'admin', name: 'Admin', isAi: true },
+            text: aiResponse.response,
+        };
+        setMessages(prev => [...prev, adminMessage]);
+    } catch (error) {
+        console.error("AI response error:", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not get a response from the assistant."
+        });
+        const adminMessage = {
+            id: messages.length + 2,
+            sender: { id: 'admin', name: 'Admin', isAi: true },
+            text: "Sorry, I am having trouble connecting right now.",
+        };
+        setMessages(prev => [...prev, adminMessage]);
+    } finally {
+        setIsTyping(false);
+    }
   };
   
    const handleSearch = (e: React.FormEvent) => {
@@ -78,7 +121,7 @@ export default function ChatPage() {
             <Button type="submit">Search</Button>
         </form>
 
-      <ScrollArea className="flex-1 p-4">
+      <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-4">
           {messages.map((msg) => {
             const isCurrentUser = msg.sender.id === 'currentUser';
@@ -92,7 +135,7 @@ export default function ChatPage() {
               >
                 {!isCurrentUser && (
                   <Avatar className="h-8 w-8">
-                     <AvatarFallback>{getInitials(msg.sender.name)}</AvatarFallback>
+                     {msg.sender.isAi ? <Bot /> : <AvatarFallback>{getInitials(msg.sender.name)}</AvatarFallback>}
                   </Avatar>
                 )}
                 <div
@@ -104,12 +147,13 @@ export default function ChatPage() {
                   )}
                 >
                   {!isCurrentUser && (
-                     <p className="text-xs font-semibold mb-1">{msg.sender.name}</p>
+                     <p className={cn("text-xs font-semibold mb-1", msg.sender.isAi ? "text-primary" : "")}>{msg.sender.name}</p>
                   )}
                   <p className="text-sm">{msg.text}</p>
                 </div>
                  {isCurrentUser && (
                   <Avatar className="h-8 w-8">
+                     <AvatarImage src={avatarUrl ?? undefined} />
                      <AvatarFallback>
                         {user ? getInitials(user.identifier) : <User />}
                      </AvatarFallback>
@@ -118,6 +162,21 @@ export default function ChatPage() {
               </div>
             );
           })}
+          {isTyping && (
+             <div className="flex items-end gap-2 justify-start">
+                <Avatar className="h-8 w-8">
+                    <Bot />
+                </Avatar>
+                <div className="max-w-xs rounded-lg p-3 bg-muted">
+                    <p className="text-xs font-semibold mb-1 text-primary">Admin</p>
+                    <div className="flex items-center space-x-1">
+                        <span className="h-2 w-2 bg-muted-foreground rounded-full animate-pulse [animation-delay:-0.3s]"></span>
+                        <span className="h-2 w-2 bg-muted-foreground rounded-full animate-pulse [animation-delay:-0.15s]"></span>
+                        <span className="h-2 w-2 bg-muted-foreground rounded-full animate-pulse"></span>
+                    </div>
+                </div>
+             </div>
+          )}
         </div>
       </ScrollArea>
 
@@ -128,8 +187,9 @@ export default function ChatPage() {
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="Type a message..."
             autoComplete="off"
+            disabled={isTyping}
           />
-          <Button type="submit" size="icon">
+          <Button type="submit" size="icon" disabled={isTyping}>
             <Send className="h-5 w-5" />
           </Button>
         </form>

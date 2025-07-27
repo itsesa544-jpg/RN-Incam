@@ -16,11 +16,13 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { User } from "lucide-react";
 
 
 export function Header({ children }: { children?: React.ReactNode }) {
   const { isMobile } = useSidebar();
-  const { user, logout } = useAuth();
+  const { user, logout, avatarUrl } = useAuth();
   const router = useRouter();
   const [theme, setTheme] = useState("dark");
 
@@ -40,6 +42,13 @@ export function Header({ children }: { children?: React.ReactNode }) {
   const handleLogout = () => {
     logout();
     router.push("/login");
+  };
+
+   const getInitials = (identifier: string) => {
+    if (identifier) {
+      return identifier.charAt(0).toUpperCase();
+    }
+    return <User className="h-5 w-5" />;
   };
 
   return (
@@ -65,7 +74,12 @@ export function Header({ children }: { children?: React.ReactNode }) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="secondary" size="icon" className="rounded-full">
-                <UserCircle className="h-5 w-5" />
+                <Avatar className="h-8 w-8">
+                    <AvatarImage src={avatarUrl ?? undefined} alt="User avatar" />
+                    <AvatarFallback>
+                        {user ? getInitials(user.identifier) : <UserCircle />}
+                    </AvatarFallback>
+                </Avatar>
                 <span className="sr-only">Toggle user menu</span>
               </Button>
             </DropdownMenuTrigger>
