@@ -1,21 +1,56 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { TrendingUp, Briefcase, DollarSign } from "lucide-react";
+import { TrendingUp, Briefcase, DollarSign, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useRouter } from "next/navigation";
 
+
 export default function HomePage() {
-  const { balance } = useAuth();
+  const { balance, totalInvested, dailyProfit, investments } = useAuth();
+  const [timeLeft, setTimeLeft] = useState("");
   const router = useRouter();
 
+  useEffect(() => {
+    const calculateTimeLeft = () => {
+      const now = new Date();
+      const endOfDay = new Date();
+      endOfDay.setHours(23, 59, 59, 999);
+      
+      const diff = endOfDay.getTime() - now.getTime();
+      
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const minutes = Math.floor((diff / 1000 / 60) % 60);
+      const seconds = Math.floor((diff / 1000) % 60);
+      
+      return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    };
+
+    const timer = setInterval(() => {
+      setTimeLeft(calculateTimeLeft());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
   return (
-    <div className="flex flex-col gap-8">
-        <div className="grid gap-4 md:grid-cols-2">
+    <div className="flex flex-col gap-6">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Current Balance</CardTitle>
@@ -27,50 +62,63 @@ export default function HomePage() {
                     </div>
                 </CardContent>
             </Card>
-             <Card>
+            
+            <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Today's Profit</CardTitle>
+                    <CardTitle className="text-sm font-medium">Total Invested</CardTitle>
                     <Briefcase className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold text-green-500">
-                       + ৳0.00
+                     <div className="text-2xl font-bold">
+                        ৳{totalInvested.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
-                     <p className="text-xs text-muted-foreground">Will be calculated from trades.</p>
+                    <p className="text-xs text-muted-foreground">Across {investments.length} asset(s)</p>
                 </CardContent>
             </Card>
+
+            <Link href="/earnings" className="lg:col-span-1">
+                 <Card className="h-full hover:bg-accent cursor-pointer">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Today's Earning</CardTitle>
+                        <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold text-green-500">
+                           + ৳{dailyProfit.toFixed(2)}
+                        </div>
+                        <p className="text-xs text-muted-foreground">Ends in {timeLeft}</p>
+                    </CardContent>
+                </Card>
+            </Link>
         </div>
         
         <Card>
             <CardHeader>
-                <div className="flex items-center gap-2">
-                    <TrendingUp className="h-6 w-6" />
-                    <CardTitle>Explore Markets</CardTitle>
-                </div>
-                <CardDescription>
-                    Browse assets and start trading.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="flex justify-center">
+                 <div className="flex items-center justify-between">
+                    <div>
+                        <CardTitle>Start Investing</CardTitle>
+                        <CardDescription>
+                            Browse assets and grow your portfolio today.
+                        </CardDescription>
+                    </div>
                     <Link href="/shares" passHref>
-                        <Button size="lg">
-                            View All Assets
+                        <Button>
+                           View All Assets <ArrowRight className="ml-2 h-4 w-4" />
                         </Button>
                     </Link>
-                </div>
-            </CardContent>
+                 </div>
+            </CardHeader>
         </Card>
 
          <Card>
             <CardHeader>
-                <CardTitle>How to Play</CardTitle>
+                <CardTitle>How It Works</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-muted-foreground">
-                <p>1. Go to the <Link href="/shares" className="text-primary underline">Shares</Link> page and select an asset.</p>
-                <p>2. Predict if the price will go <span className="text-green-500 font-semibold">UP</span> or <span className="text-red-500 font-semibold">DOWN</span>.</p>
-                <p>3. Set your trade amount and duration (e.g., 1 minute).</p>
-                <p>4. If your prediction is correct after the time is up, you win a profit!</p>
+                <p>1. Go to the <Link href="/shares" className="text-primary underline">Shares</Link> page and select an asset you want to invest in.</p>
+                <p>2. Enter the amount you wish to invest and confirm.</p>
+                <p>3. Your daily earnings will be calculated based on your total invested amount.</p>
+                <p>4. You can view all your active investments on the <Link href="/investments" className="text-primary underline">Investments</Link> page and sell them anytime.</p>
             </CardContent>
         </Card>
     </div>

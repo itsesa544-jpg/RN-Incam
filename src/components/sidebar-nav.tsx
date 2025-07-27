@@ -24,6 +24,8 @@ const navItems = [
   { href: "/deposit", label: "Deposit", icon: Banknote },
   { href: "/withdraw", label: "Withdraw", icon: LandPlot },
   { href: "/shares", label: "Shares", icon: TrendingUp },
+  { href: "/investments", label: "Investments", icon: Briefcase },
+  { href: "/earnings", label: "Earnings", icon: DollarSign },
   { href: "/referral", label: "Referral", icon: Share2 },
   { href: "/profile", label: "Profile", icon: User },
 ];

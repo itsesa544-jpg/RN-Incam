@@ -2,6 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 interface User {
   identifier: string; // email or phone
@@ -34,6 +35,9 @@ interface AuthContextType {
   balance: number;
   referralStats: ReferralStats;
   assets: Asset[];
+  investments: Investment[];
+  totalInvested: number;
+  dailyProfit: number;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
   login: (user: User) => void;
@@ -41,6 +45,8 @@ interface AuthContextType {
   updateBalance: (amount: number) => void;
   incrementReferralClicks: () => void;
   incrementReferralSignups: () => void;
+  addInvestment: (assetId: string, amount: number) => void;
+  sellInvestment: (assetId: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -122,16 +128,21 @@ const generateInitialAssets = (): Asset[] => {
 
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { toast } = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState<number>(0);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [investments, setInvestments] = useState<Investment[]>([]);
+  const [totalInvested, setTotalInvested] = useState(0);
+  const [dailyProfit, setDailyProfit] = useState(0);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const dailyEarningIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    // Check for user, balance and referral stats in localStorage on initial load
+    // Check for user, balance and other data in localStorage on initial load
     try {
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
       if (storedUser) {
@@ -139,70 +150,85 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(currentUser);
       
         const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-        const initialBalance = 1000; // Start with a higher balance for trading
-        const currentBalance = storedBalance ? parseFloat(storedBalance) : initialBalance;
-        
-        setBalance(currentBalance);
-        if(!storedBalance) {
-             localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
-        }
+        setBalance(storedBalance ? parseFloat(storedBalance) : 1000);
   
         const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
-        if (storedReferralStats) {
-          setReferralStats(JSON.parse(storedReferralStats));
-        } else {
-            const initialStats = { clicks: 0, signups: 0 };
-            setReferralStats(initialStats);
-            localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
-        }
+        setReferralStats(storedReferralStats ? JSON.parse(storedReferralStats) : { clicks: 0, signups: 0 });
         
         const storedAssets = localStorage.getItem(ASSETS_STORAGE_KEY);
-        if (storedAssets) {
-            setAssets(JSON.parse(storedAssets));
-        } else {
-            const initialAssets = generateInitialAssets();
-            setAssets(initialAssets);
-            localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
-        }
+        setAssets(storedAssets ? JSON.parse(storedAssets) : generateInitialAssets());
+
+        const storedInvestments = localStorage.getItem(INVESTMENTS_STORAGE_KEY);
+        setInvestments(storedInvestments ? JSON.parse(storedInvestments) : []);
         
-        // Check if there's a pending reward for this user (as a referrer)
+        // Check for pending referrer reward
         const pendingReward = localStorage.getItem(REFERRER_REWARD_PENDING_KEY);
         if(pendingReward) {
             const rewardAmount = parseFloat(pendingReward);
             if (!isNaN(rewardAmount)) {
-                updateBalance(rewardAmount);
+                updateBalance(rewardAmount); // This already updates state and localStorage
             }
             localStorage.removeItem(REFERRER_REWARD_PENDING_KEY);
         }
       } else {
-         setBalance(1000);
          const initialAssets = generateInitialAssets();
          setAssets(initialAssets);
          localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
       }
     } catch (error) {
       console.error("Failed to parse data from localStorage", error);
-      // If parsing fails, start fresh
       localStorage.clear();
       window.location.reload();
     }
     setLoading(false);
   }, []);
 
+  // Effect to manage investments and profits
   useEffect(() => {
-    // This effect runs the market simulation
+    const total = investments.reduce((acc, inv) => acc + inv.amount, 0);
+    setTotalInvested(total);
+
+    // For simplicity, let's assume a fixed 10% daily return on total investment
+    const profit = total * 0.10;
+    setDailyProfit(profit);
+    
+    // Clear previous interval if it exists
+    if (dailyEarningIntervalRef.current) {
+      clearInterval(dailyEarningIntervalRef.current);
+    }
+    
+    // If there are investments, start the 24-hour cycle to add profit
+    if (total > 0) {
+      dailyEarningIntervalRef.current = setInterval(() => {
+        updateBalance(profit);
+        toast({
+          title: "Daily Earnings Added!",
+          description: `You've earned ৳${profit.toFixed(2)} from your investments.`
+        });
+      }, 24 * 60 * 60 * 1000); // 24 hours
+    }
+
+    return () => {
+      if (dailyEarningIntervalRef.current) {
+        clearInterval(dailyEarningIntervalRef.current);
+      }
+    };
+  }, [investments]);
+
+  // Effect for market simulation
+  useEffect(() => {
     marketIntervalRef.current = setInterval(() => {
         setAssets(prevAssets => {
             const newAssets = prevAssets.map(asset => {
-                const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01); // Fluctuate by up to 1%
-                const newPrice = asset.price + fluctuation;
-                const change = newPrice - asset.price;
+                const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01);
+                const newPrice = Math.max(0.01, asset.price + fluctuation); // Ensure price doesn't go below 0.01
+                const change = ((newPrice - asset.price) / asset.price) * 100;
                 return { ...asset, price: newPrice, change: change };
             });
             localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(newAssets));
             return newAssets;
         });
-    }, 2000); // Update every 2 seconds
+    }, 2000);
 
     return () => {
         if (marketIntervalRef.current) {
@@ -213,33 +239,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 
   const login = (userData: User) => {
-    setUser(userData);
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
-    
     const initialBalance = 1000;
-    setBalance(initialBalance);
-    localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
-    
     const initialStats = { clicks: 0, signups: 0 };
-    setReferralStats(initialStats);
-    localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
-    
     const initialAssets = generateInitialAssets();
-    setAssets(initialAssets);
-    localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
 
-    localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
+    setUser(userData);
+    setBalance(initialBalance);
+    setReferralStats(initialStats);
+    setAssets(initialAssets);
+    setInvestments([]);
+
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
+    localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
+    localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
+    localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
+    localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify([]));
   };
 
   const logout = () => {
     setUser(null);
     setBalance(0);
     setReferralStats({ clicks: 0, signups: 0 });
+    setInvestments([]);
     localStorage.removeItem(USER_STORAGE_KEY);
     localStorage.removeItem(BALANCE_STORAGE_KEY);
     localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
     localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
-    // Do not clear assets on logout, so they are available for the next user.
   };
   
   const updateBalance = (amount: number) => {
@@ -251,7 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const incrementReferralClicks = () => {
-    updateBalance(1); // 1 Taka per click
+    updateBalance(1);
     setReferralStats(prevStats => {
         const newStats = { ...prevStats, clicks: prevStats.clicks + 1 };
         localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(newStats));
@@ -260,7 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const incrementReferralSignups = () => {
-      updateBalance(5); // 5 Taka per signup
+      updateBalance(5);
       setReferralStats(prevStats => {
           const newStats = { ...prevStats, signups: prevStats.signups + 1 };
           localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(newStats));
@@ -268,11 +293,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
   };
 
+  const addInvestment = (assetId: string, amount: number) => {
+    const asset = assets.find(a => a.id === assetId);
+    if (!asset) {
+      toast({ variant: "destructive", title: "Asset not found" });
+      return;
+    }
+    if (amount > balance) {
+      toast({ variant: "destructive", title: "Insufficient balance" });
+      return;
+    }
+
+    const newInvestment: Investment = {
+      assetId,
+      assetName: asset.name,
+      amount,
+      purchaseDate: new Date().toISOString(),
+    };
+
+    updateBalance(-amount);
+    setInvestments(prev => {
+      const updatedInvestments = [...prev, newInvestment];
+      localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(updatedInvestments));
+      return updatedInvestments;
+    });
+    toast({ title: "Investment Successful!", description: `You invested ৳${amount} in ${asset.name}.` });
+  };
+
+  const sellInvestment = (assetId: string) => {
+    const investment = investments.find(inv => inv.assetId === assetId);
+    if (!investment) {
+       toast({ variant: "destructive", title: "Investment not found" });
+      return;
+    }
+    
+    // For simplicity, just return the invested amount without profit/loss
+    updateBalance(investment.amount);
+
+    setInvestments(prev => {
+      const updatedInvestments = prev.filter(inv => inv.assetId !== assetId);
+      localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(updatedInvestments));
+      return updatedInvestments;
+    });
+    toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName}.` });
+  };
+
   const getAssetById = useCallback((id: string) => {
-    // Since assets are constantly updating, we need to read from the state
-    // but the state might not be updated yet when this is called.
-    // A better approach would be to get it from a ref or directly from the source if possible
-    // But for this client-side simulation, this should be okay.
     const currentAssets = JSON.parse(localStorage.getItem(ASSETS_STORAGE_KEY) || "[]") as Asset[];
     return currentAssets.find(asset => asset.id === id);
   }, []);
@@ -300,6 +366,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     assets,
     getAssetById,
     toggleFavorite,
+    investments,
+    totalInvested,
+    dailyProfit,
+    addInvestment,
+    sellInvestment,
   };
 
   return (
