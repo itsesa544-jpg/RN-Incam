@@ -23,20 +23,18 @@ import { useToast } from "@/hooks/use-toast";
 import React, { useState, useMemo, useEffect } from "react";
 import { Separator } from "@/components/ui/separator";
 
-// This function can be moved to a utility file if needed elsewhere
-const generateChartDataForCompany = (initialPrice: number) => {
+const generateInitialChartData = (initialPrice: number) => {
     let lastPrice = initialPrice;
     const data = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 23; i++) { // Start with 23 data points
         const open = lastPrice;
-        // Smaller, more realistic fluctuations
         const close = open + (Math.random() - 0.5) * (initialPrice * 0.1); 
         const high = Math.max(open, close) + Math.random() * (initialPrice * 0.05);
         const low = Math.min(open, close) - Math.random() * (initialPrice * 0.05);
-        lastPrice = close;
+        lastPrice = close > 0 ? close : 0.01;
         data.push({
             hour: `${String(i).padStart(2, '0')}:00`,
-            uv: [open, high, low, close],
+            uv: [open, high, low, lastPrice],
         });
     }
     return data;
@@ -63,25 +61,59 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     const foundCompany = companyData.find(c => c.id.toString() === companyId);
     if (foundCompany) {
         setCompany(foundCompany);
-        // Generate chart data based on the company's current price
-        setChartData(generateChartDataForCompany(foundCompany.price));
+        // Generate initial chart data only once
+        if (chartData.length === 0) {
+            setChartData(generateInitialChartData(foundCompany.price));
+        }
     }
-  }, [companyId, companyData]);
+  }, [companyId, companyData, chartData.length]);
+
+
+  useEffect(() => {
+      if (!company) return;
+
+      const interval = setInterval(() => {
+          const latestCompanyData = companyData.find(c => c.id === company.id);
+          if (latestCompanyData) {
+              setChartData(prevData => {
+                  const now = new Date();
+                  const newHour = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                  
+                  const lastDataPoint = prevData.length > 0 ? prevData[prevData.length - 1].uv[3] : latestCompanyData.price;
+                  
+                  const newDataPoint = {
+                      hour: newHour,
+                      uv: [
+                          lastDataPoint, // open
+                          Math.max(lastDataPoint, latestCompanyData.price), // high
+                          Math.min(lastDataPoint, latestCompanyData.price), // low
+                          latestCompanyData.price // close
+                      ]
+                  };
+                  
+                  const newData = [...prevData.slice(1), newDataPoint];
+                  return newData;
+              });
+          }
+      }, 3000); // Same interval as auth context
+
+      return () => clearInterval(interval);
+  }, [company, companyData]);
 
 
   const { currentPrice, priceChange, priceChangePercent } = useMemo(() => {
-    if (!chartData || chartData.length < 2) {
+    if (!company) {
       return { currentPrice: 0, priceChange: 0, priceChangePercent: 0 };
     }
-    const latestDataPoint = chartData[chartData.length - 1].uv;
-    const previousDataPoint = chartData[chartData.length - 2].uv;
-    const currentPrice = latestDataPoint[3];
-    const previousPrice = previousDataPoint[3];
-    const priceChange = currentPrice - previousPrice;
+    
+    // Use the live company data for the header
+    const currentPrice = company.price;
+    const priceChange = company.change;
+    const previousPrice = currentPrice - priceChange;
     const priceChangePercent = previousPrice !== 0 ? (priceChange / previousPrice) * 100 : 0;
 
     return { currentPrice, priceChange, priceChangePercent };
-  }, [chartData]);
+  }, [company]);
 
 
   if (!company) {
@@ -152,13 +184,13 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
             >
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="hour" />
-                <YAxis domain={['dataMin - 5', 'dataMax + 5']} />
+                <YAxis domain={['dataMin - 1', 'dataMax + 1']} allowDataOverflow hide />
                 <ChartTooltip
                     cursor={true}
                     content={<ChartTooltipContent
                         labelFormatter={(value, payload) => {
                              if(payload && payload.length > 0) {
-                                return `Hour: ${payload[0].payload.hour}`
+                                return `Time: ${payload[0].payload.hour}`
                              }
                              return value
                         }}
@@ -186,27 +218,24 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
                         const isGreen = close >= open;
                         const fill = isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--destructive))';
                         
-                        const yMax = Math.max(...payload.uv);
-                        const yMin = Math.min(...payload.uv);
-                        const yRange = yMax - yMin;
+                        // This logic is complex, let's use recharts' built-in calculations
+                        const yHigh = y;
+                        const yLow = y;
+                        const yOpen = y;
+                        const yClose = y;
 
-                        if (yRange === 0) return null; // Avoid division by zero
-
-                        const yRatio = height / yRange;
-                        
-                        const yOpen = y + (yMax - open) * yRatio;
-                        const yClose = y + (yMax - close) * yRatio;
-                        const yHighWick = y + (yMax - high) * yRatio;
-                        const yLowWick = y + (yMax - low) * yRatio;
+                        // Simplified rendering logic as recharts handles positioning
+                        const candleY = Math.min(props.y, props.y + props.height);
+                        const candleHeight = Math.max(1, Math.abs(props.height));
 
                         return (
                         <g>
-                            <line x1={x + width / 2} y1={yHighWick} x2={x + width / 2} y2={yLowWick} stroke={fill} strokeWidth={2} />
+                            <line x1={x + width / 2} y1={y} x2={x + width / 2} y2={y + height} stroke={fill} strokeWidth={1} />
                             <rect
                                 x={x}
-                                y={isGreen ? yClose : yOpen}
+                                y={candleY}
                                 width={width}
-                                height={Math.max(1, Math.abs(yOpen-yClose))}
+                                height={candleHeight}
                                 fill={fill}
                             />
                         </g>
