@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import Link from "next/link";
 
+const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase over 24 hours
 
 export default function InvestmentsPage() {
     const { investments, sellInvestment, updateBalance } = useAuth();
@@ -18,8 +19,15 @@ export default function InvestmentsPage() {
     const router = useRouter();
 
     const handleSell = (investment: Investment, index: number) => {
-        // Assume a 10% profit for demo purposes
-        const profit = investment.amount * 0.10;
+        const now = new Date().getTime();
+        const purchaseDate = new Date(investment.purchaseDate).getTime();
+        const elapsedMilliseconds = now - purchaseDate;
+        const elapsedSeconds = elapsedMilliseconds / 1000;
+        
+        const dailyRate = investment.amount * DAILY_INCREASE_PERCENTAGE;
+        const perSecondRate = dailyRate / (24 * 60 * 60);
+        
+        const profit = elapsedSeconds * perSecondRate;
         const sellAmount = investment.amount + profit;
 
         // Add the amount back to balance
@@ -30,7 +38,7 @@ export default function InvestmentsPage() {
 
         toast({
             title: "Investment Sold!",
-            description: `You sold your investment in ${investment.assetName} for ৳${sellAmount.toFixed(2)} (including profit).`,
+            description: `You sold your investment in ${investment.assetName} for ৳${sellAmount.toFixed(2)} (including a profit of ৳${profit.toFixed(2)}).`,
         });
     };
 
@@ -65,6 +73,7 @@ export default function InvestmentsPage() {
                             <TableRow>
                                 <TableHead>Asset</TableHead>
                                 <TableHead>Amount</TableHead>
+                                <TableHead>Date</TableHead>
                                 <TableHead className="text-right">Action</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -73,6 +82,7 @@ export default function InvestmentsPage() {
                                 <TableRow key={index}>
                                     <TableCell className="font-medium">{investment.assetName}</TableCell>
                                     <TableCell>৳{investment.amount.toFixed(2)}</TableCell>
+                                    <TableCell>{new Date(investment.purchaseDate).toLocaleString()}</TableCell>
                                     <TableCell className="text-right">
                                         <Button
                                             variant="destructive"

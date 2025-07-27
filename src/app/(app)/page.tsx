@@ -1,97 +1,51 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { useAuth, Investment } from "@/context/auth-context";
+import React, { useState, useEffect, useMemo } from "react";
+import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
 import { TrendingUp, Briefcase, DollarSign } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-
-const TOTAL_DURATION = 24 * 60 * 60; // 24 hours in seconds
-const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase
+const DAILY_INCREASE_PERCENTAGE = 0.10; // 10% daily increase over 24 hours
 
 export default function HomePage() {
-  const [timeLeft, setTimeLeft] = useState("24:00:00");
-  const [potentialEarning, setPotentialEarning] = useState(0);
+  const [totalLiveEarnings, setTotalLiveEarnings] = useState(0);
   const { balance, investments } = useAuth();
-  
   const router = useRouter();
-
-  const countdownState = useRef({
-    endTime: 0,
-    intervalId: null as NodeJS.Timeout | null,
-  });
 
   const totalInvested = useMemo(() => {
     return investments.reduce((acc, investment) => acc + investment.amount, 0);
   }, [investments]);
-
+  
   useEffect(() => {
-    let storedEndTime = 0;
-    if (typeof window !== 'undefined') {
-        storedEndTime = parseInt(localStorage.getItem('countdownEndTime') || '0');
-    }
-    
-    const now = new Date().getTime();
-    
-    if (storedEndTime > now) {
-      countdownState.current.endTime = storedEndTime;
-    } else {
-      const newEndTime = now + TOTAL_DURATION * 1000;
-      countdownState.current.endTime = newEndTime;
-      if (typeof window !== 'undefined') {
-          localStorage.setItem('countdownEndTime', newEndTime.toString());
-      }
-    }
-    
-    const updateTimers = () => {
-      const currentTime = new Date().getTime();
-      const distance = countdownState.current.endTime - currentTime;
-
-      if (distance < 0) {
-        if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
+    const calculateLiveEarnings = () => {
+      const now = new Date().getTime();
+      const totalEarnings = investments.reduce((acc, investment) => {
+        const purchaseDate = new Date(investment.purchaseDate).getTime();
+        const elapsedMilliseconds = now - purchaseDate;
+        const elapsedSeconds = elapsedMilliseconds / 1000;
         
-        const newEndTime = new Date().getTime() + TOTAL_DURATION * 1000;
-        countdownState.current.endTime = newEndTime;
-         if (typeof window !== 'undefined') {
-            localStorage.setItem('countdownEndTime', newEndTime.toString());
-         }
+        // Calculate what fraction of a day has passed
+        const dailyRate = investment.amount * DAILY_INCREASE_PERCENTAGE;
+        const perSecondRate = dailyRate / (24 * 60 * 60);
         
-        setTimeLeft("24:00:00");
-        setPotentialEarning(0);
-      } else {
-        const hours = Math.floor(distance / (1000 * 60 * 60));
-        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-        setTimeLeft(
-          String(hours).padStart(2, "0") +
-            ":" +
-            String(minutes).padStart(2, "0") +
-            ":" +
-            String(seconds).padStart(2, "0")
-        );
+        // Earning for this specific investment
+        const investmentEarning = elapsedSeconds * perSecondRate;
         
-        const elapsedSeconds = TOTAL_DURATION - Math.floor(distance / 1000);
-        const elapsedRatio = elapsedSeconds / TOTAL_DURATION;
-
-        const totalDailyEarning = totalInvested * DAILY_INCREASE_PERCENTAGE;
-        const totalPotentialEarning = elapsedRatio * totalDailyEarning;
-        setPotentialEarning(totalPotentialEarning);
-      }
+        return acc + investmentEarning;
+      }, 0);
+      
+      setTotalLiveEarnings(totalEarnings);
     };
-    
-    updateTimers(); 
-    countdownState.current.intervalId = setInterval(updateTimers, 1000);
-    
-    return () => {
-        if (countdownState.current.intervalId) clearInterval(countdownState.current.intervalId);
-    };
-  }, [totalInvested]); 
+
+    const intervalId = setInterval(calculateLiveEarnings, 1000); // Update every second
+
+    return () => clearInterval(intervalId);
+  }, [investments]);
+
 
   return (
     <div className="flex flex-col gap-8">
@@ -124,9 +78,9 @@ export default function HomePage() {
         
         <div className="flex h-64 w-full flex-col items-center justify-center gap-8 rounded-xl border border-dashed">
             <Link href="/earnings" className="text-center cursor-pointer">
-                <span className="font-semibold text-lg">Today's Earning (Ends in {timeLeft}):</span>
+                <span className="font-semibold text-lg">Live Total Earnings:</span>
                 <div className="text-4xl font-bold text-green-600 p-2 rounded-lg mt-2">
-                    + ৳{potentialEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    + ৳{totalLiveEarnings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
             </Link>
         </div>
