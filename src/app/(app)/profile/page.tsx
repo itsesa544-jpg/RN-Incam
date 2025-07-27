@@ -7,10 +7,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { User, Camera, Copy, Share2, ArrowDown, ArrowUp, Briefcase, LandPlot, Banknote } from "lucide-react";
+import { User, Camera, Copy, Share2, ArrowDown, ArrowUp, Briefcase, LandPlot, Banknote, TrendingUp } from "lucide-react";
 import React, { useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useRouter } from "next/navigation";
+
 
 const dailyTransactions = [
   { type: "Income", description: "Referral Signup Bonus", amount: 5.00, date: "2024-07-30" },
@@ -20,20 +22,16 @@ const dailyTransactions = [
   { type: "Income", description: "Deposit via bKash", amount: 500.00, date: "2024-07-29" },
 ];
 
-const companyEarnings = Array.from({ length: 10 }, (_, i) => ({
-  name: `Company ${i + 1}`,
-  earning: (Math.random() - 0.4) * 200, // Random profit/loss
-}));
-
-
 export default function ProfilePage() {
-  const { user, balance } = useAuth();
+  const { user, balance, companyData } = useAuth();
   const { toast } = useToast();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+
 
   const referralLink = useMemo(() => {
-    if (!user) return "";
+    if (!user || typeof window === 'undefined') return "";
     const code = btoa(user.identifier).slice(0, 10);
     return `${window.location.origin}/signup?ref=${code}`;
   }, [user]);
@@ -182,6 +180,39 @@ export default function ProfilePage() {
 
       <Card className="w-full max-w-md">
         <CardHeader>
+            <div className="flex items-center gap-2">
+                <TrendingUp className="h-6 w-6" />
+                <CardTitle>Company Shares</CardTitle>
+            </div>
+             <CardDescription>Click on a company to view details and invest.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Company</TableHead>
+                        <TableHead className="text-right">Price</TableHead>
+                        <TableHead className="text-right">Change</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {companyData.map(company => (
+                         <TableRow key={company.id} onClick={() => router.push(`/shares/${company.id}`)} className="cursor-pointer">
+                            <TableCell className="font-medium">{company.name}</TableCell>
+                            <TableCell className="text-right font-mono">৳{company.price.toFixed(2)}</TableCell>
+                            <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${company.change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                               {company.change >= 0 ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                               {Math.abs(company.change).toFixed(2)}
+                            </TableCell>
+                         </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </CardContent>
+      </Card>
+
+      <Card className="w-full max-w-md">
+        <CardHeader>
           <CardTitle>Daily Transactions</CardTitle>
           <CardDescription>Your recent income and expenses.</CardDescription>
         </CardHeader>
@@ -211,38 +242,8 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
       
-      <Card className="w-full max-w-md">
-        <CardHeader>
-            <div className="flex items-center gap-2">
-                <div className="bg-primary/10 p-2 rounded-lg">
-                    <Briefcase className="h-5 w-5 text-primary"/>
-                </div>
-                <CardTitle>Company Earnings</CardTitle>
-            </div>
-            <CardDescription>Your profit and loss from company shares.</CardDescription>
-        </CardHeader>
-        <CardContent>
-           <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Company</TableHead>
-                <TableHead className="text-right">Profit/Loss (৳)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {companyEarnings.map((company, index) => (
-                <TableRow key={index}>
-                  <TableCell className="font-medium">{company.name}</TableCell>
-                  <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${company.earning >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    {company.earning >= 0 ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                    {Math.abs(company.earning).toFixed(2)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
     </div>
   );
 }
+
+    
