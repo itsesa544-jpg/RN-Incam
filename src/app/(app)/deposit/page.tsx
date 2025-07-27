@@ -27,17 +27,12 @@ import Link from "next/link";
 
 type DepositStep = "form" | "instructions" | "pending";
 
-const PAYMENT_NUMBERS: { [key: string]: string } = {
-    "bKash": "01753567152",
-    "Nagad": "01792157184",
-}
-
 export default function DepositPage() {
   const [step, setStep] = useState<DepositStep>("form");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [transactionId, setTransactionId] = useState("");
-  const { updateBalance } = useAuth();
+  const { updateBalance, appConfig } = useAuth();
   const { toast } = useToast();
 
   const handleProceed = () => {
@@ -104,12 +99,10 @@ export default function DepositPage() {
         title: "Deposit Successful!",
         description: `Your deposit of ৳${amount} has been approved and added to your balance.`,
     });
-    // In a real app you would update the state to 'successful'
-    // For this demo, we'll just reset the form.
     handleReset();
   }
 
-  const agentNumber = PAYMENT_NUMBERS[method] || "";
+  const agentNumber = appConfig.paymentNumbers[method as keyof typeof appConfig.paymentNumbers] || "";
 
   if (step === "instructions") {
     return (

@@ -6,10 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Users, MousePointerClick, Award } from "lucide-react";
 
 export default function ReferralHistoryPage() {
-  const { referralStats, balance } = useAuth();
+  const { referralStats, appConfig } = useAuth();
   
-  const earningsFromClicks = referralStats.clicks * 1;
-  const earningsFromSignups = referralStats.signups * 5;
+  const earningsFromClicks = referralStats.clicks * appConfig.referralBonus.click;
+  const earningsFromSignups = referralStats.signups * appConfig.referralBonus.signup;
   const totalEarnings = earningsFromClicks + earningsFromSignups;
 
   return (
@@ -51,7 +51,7 @@ export default function ReferralHistoryPage() {
             <CardContent>
                 <div className="text-2xl font-bold">৳{totalEarnings.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground">
-                    ৳{earningsFromClicks} from clicks + ৳{earningsFromSignups} from signups
+                    ৳{earningsFromClicks.toFixed(2)} from clicks + ৳{earningsFromSignups.toFixed(2)} from signups
                 </p>
             </CardContent>
         </Card>
@@ -65,8 +65,8 @@ export default function ReferralHistoryPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-            <p>✅ <span className="font-semibold">৳1.00</span> for every click on your referral link.</p>
-            <p>✅ <span className="font-semibold">৳5.00</span> for every user who signs up using your link.</p>
+            <p>✅ <span className="font-semibold">৳{appConfig.referralBonus.click.toFixed(2)}</span> for every click on your referral link.</p>
+            <p>✅ <span className="font-semibold">৳{appConfig.referralBonus.signup.toFixed(2)}</span> for every user who signs up using your link.</p>
             <p className="text-sm text-muted-foreground pt-2">Rewards are added to your main balance automatically. Keep sharing!</p>
         </CardContent>
       </Card>

@@ -29,6 +29,19 @@ export interface Asset {
     favorite: boolean;
 }
 
+// Configurable settings managed by admin
+interface AppConfig {
+    paymentNumbers: {
+        bKash: string;
+        Nagad: string;
+    };
+    referralBonus: {
+        click: number;
+        signup: number;
+    };
+    withdrawalsEnabled: boolean;
+}
+
 interface AuthContextType {
   user: User | null;
   loading: boolean;
@@ -40,16 +53,16 @@ interface AuthContextType {
   investments: Investment[];
   totalInvested: number;
   dailyProfit: number;
+  appConfig: AppConfig;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
   login: (user: User) => void;
   logout: () => void;
   updateBalance: (amount: number) => void;
   updateAvatar: (url: string) => void;
-  incrementReferralClicks: () => void;
-  incrementReferralSignups: () => void;
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
+  reloadConfig: () => void; // Function to reload config from localStorage
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -61,7 +74,7 @@ const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const INVESTMENTS_STORAGE_KEY = "app_investments";
 const ASSETS_STORAGE_KEY = "app_assets";
-const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
+const APP_CONFIG_KEY = "app_config"; // Key for admin-controlled settings
 
 const initialAssetData = {
     "Currencies": [
@@ -136,6 +149,18 @@ const generateUserId = () => {
     return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
+const getDefaultConfig = (): AppConfig => ({
+    paymentNumbers: {
+        bKash: "01753567152",
+        Nagad: "01792157184",
+    },
+    referralBonus: {
+        click: 1,
+        signup: 5,
+    },
+    withdrawalsEnabled: true,
+});
+
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
@@ -149,13 +174,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [totalInvested, setTotalInvested] = useState(0);
   const [dailyProfit, setDailyProfit] = useState(0);
+  const [appConfig, setAppConfig] = useState<AppConfig>(getDefaultConfig());
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const dailyEarningIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const loadConfig = () => {
+    try {
+        const storedConfig = localStorage.getItem(APP_CONFIG_KEY);
+        if (storedConfig) {
+            setAppConfig(JSON.parse(storedConfig));
+        } else {
+            // If no config, set the default one in localStorage
+            localStorage.setItem(APP_CONFIG_KEY, JSON.stringify(getDefaultConfig()));
+        }
+    } catch (error) {
+        console.error("Failed to parse app config from localStorage", error);
+        setAppConfig(getDefaultConfig());
+    }
+  };
 
   useEffect(() => {
     // Check for user, balance and other data in localStorage on initial load
     try {
+      loadConfig(); // Load app config first
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
       if (storedUser) {
         const currentUser = JSON.parse(storedUser);
@@ -179,15 +220,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const storedInvestments = localStorage.getItem(INVESTMENTS_STORAGE_KEY);
         setInvestments(storedInvestments ? JSON.parse(storedInvestments) : []);
         
-        // Check for pending referrer reward
-        const pendingReward = localStorage.getItem(REFERRER_REWARD_PENDING_KEY);
-        if(pendingReward) {
-            const rewardAmount = parseFloat(pendingReward);
-            if (!isNaN(rewardAmount)) {
-                updateBalance(rewardAmount); // This already updates state and localStorage
-            }
-            localStorage.removeItem(REFERRER_REWARD_PENDING_KEY);
-        }
       } else {
          const initialAssets = generateInitialAssets();
          setAssets(initialAssets);
@@ -206,7 +238,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const total = investments.reduce((acc, inv) => acc + inv.amount, 0);
     setTotalInvested(total);
 
-    // Calculate profit based on a fixed 10% daily return for demo purposes
     const profit = total * 0.10;
     setDailyProfit(profit);
   }, [investments]);
@@ -217,7 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAssets(prevAssets => {
             const newAssets = prevAssets.map(asset => {
                 const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01);
-                const newPrice = Math.max(0.01, asset.price + fluctuation); // Ensure price doesn't go below 0.01
+                const newPrice = Math.max(0.01, asset.price + fluctuation);
                 const change = ((newPrice - asset.price) / asset.price) * 100;
                 return { ...asset, price: newPrice, change: change };
             });
@@ -285,24 +316,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(AVATAR_STORAGE_KEY, url);
   };
 
-  const incrementReferralClicks = () => {
-    updateBalance(1);
-    setReferralStats(prevStats => {
-        const newStats = { ...prevStats, clicks: prevStats.clicks + 1 };
-        localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(newStats));
-        return newStats;
-    });
-  };
-
-  const incrementReferralSignups = () => {
-      updateBalance(5);
-      setReferralStats(prevStats => {
-          const newStats = { ...prevStats, signups: prevStats.signups + 1 };
-          localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(newStats));
-          return newStats;
-      });
-  };
-
   const addInvestment = (assetId: string, amount: number) => {
     const asset = assets.find(a => a.id === assetId);
     if (!asset) {
@@ -337,10 +350,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     
-    // For simplicity, we assume a fixed 10% profit on selling.
-    const profit = investment.amount * 0.10;
+    const sellTime = new Date();
+    const purchaseTime = new Date(investment.purchaseDate);
+    const durationHours = (sellTime.getTime() - purchaseTime.getTime()) / (1000 * 60 * 60);
+    const dailyRate = 0.10;
+    const hourlyRate = dailyRate / 24;
+    const profit = investment.amount * hourlyRate * durationHours;
     
-    // Return original amount plus profit
     updateBalance(investment.amount + profit);
 
     setInvestments(prev => {
@@ -377,8 +393,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     updateAvatar,
     updateBalance,
     referralStats,
-    incrementReferralClicks,
-    incrementReferralSignups,
     assets,
     getAssetById,
     toggleFavorite,
@@ -387,6 +401,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     dailyProfit,
     addInvestment,
     sellInvestment,
+    appConfig,
+    reloadConfig: loadConfig,
   };
 
   return (
