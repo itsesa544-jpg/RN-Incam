@@ -114,7 +114,7 @@ export default function ProfilePage() {
 
       <div className="text-center">
         <h1 className="text-2xl font-bold">{userName}</h1>
-        <div className="text-muted-foreground flex items-center gap-2">
+        <div className="text-muted-foreground flex items-center justify-center gap-2">
             <span>ID: {userId}</span>
             <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(userId)}>
                 <Copy className="h-4 w-4" />
