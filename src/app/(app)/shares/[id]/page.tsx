@@ -1,6 +1,7 @@
 
 "use client";
 
+import React, { useState, useEffect } from "react";
 import { useAuth, Asset } from "@/context/auth-context";
 import {
   Card,
@@ -14,48 +15,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import React, { useState, useEffect } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Landmark, ArrowDown, ArrowUp } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-} from "recharts";
-
-const generateInitialChartData = (initialPrice: number) => {
-    const data = [];
-    let price = initialPrice;
-    for (let i = 0; i < 20; i++) {
-        const time = new Date();
-        time.setSeconds(time.getSeconds() - (20 - i) * 2);
-        data.push({ time: time.toLocaleTimeString(), price: price });
-        price += (Math.random() - 0.5) * (price * 0.005);
-    }
-    return data;
-}
-
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
-  const { id: assetId } = React.use(params);
+  const assetId = React.use(params.id);
   const { balance, assets, getAssetById, addInvestment } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
 
   const [asset, setAsset] = useState<Asset | null>(null);
-  const [chartData, setChartData] = useState<{time: string, price: number}[]>([]);
   const [investmentAmount, setInvestmentAmount] = useState("");
 
   useEffect(() => {
     const foundAsset = getAssetById(assetId);
     if (foundAsset) {
       setAsset(foundAsset);
-      setChartData(generateInitialChartData(foundAsset.price));
     }
   }, [assetId, getAssetById]);
 
@@ -66,10 +41,6 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
           const latestAssetData = getAssetById(asset.id);
           if (latestAssetData) {
               setAsset(latestAssetData);
-              setChartData(prevData => {
-                  const newData = [...prevData.slice(1), { time: new Date().toLocaleTimeString(), price: latestAssetData.price }];
-                  return newData;
-              })
           }
       }, 2000);
 
@@ -86,6 +57,10 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     if (amount > balance) {
       toast({ variant: "destructive", title: "Insufficient Balance", description: `You cannot invest more than your current balance.` });
       return;
+    }
+    if (amount < 100 || amount > 10000) {
+        toast({ variant: "destructive", title: "Investment Out of Range", description: `Please invest between ৳100 and ৳10,000.` });
+        return;
     }
     addInvestment(assetId, amount);
     router.push("/investments");
@@ -111,69 +86,57 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft />
         </Button>
-         <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center font-bold text-lg">
-                {getInitials(name)}
-            </div>
-            <div>
-                 <h1 className="text-xl font-bold">{name}</h1>
-                 <p className="text-sm text-muted-foreground">{category}</p>
-            </div>
-        </div>
-        <div className="ml-auto text-right">
-            <p className="text-lg font-bold">৳{price.toFixed(2)}</p>
-            <p className={`text-sm font-semibold ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                {change.toFixed(2)}%
-            </p>
-        </div>
+         <h1 className="text-xl font-bold">Invest</h1>
       </div>
-      
-      <Card className="h-64 w-full">
-         <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
-                <defs>
-                    <linearGradient id="colorPrice" x1="0" y1="0" x2="0" y2="1">
-                         <stop offset="5%" stopColor={change >= 0 ? "var(--chart-2)" : "var(--chart-3)"} stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor={change >= 0 ? "var(--chart-2)" : "var(--chart-3)"} stopOpacity={0}/>
-                    </linearGradient>
-                </defs>
-                 <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }} 
-                    labelStyle={{ color: 'hsl(var(--foreground))' }}
-                    formatter={(value: number) => [`৳${value.toFixed(2)}`, "Price"]}
-                />
-                 <XAxis dataKey="time" hide />
-                 <YAxis domain={['dataMin', 'dataMax']} hide/>
-                <Area type="monotone" dataKey="price" stroke={change >= 0 ? "hsl(var(--chart-2))" : "hsl(var(--chart-3))"} fillOpacity={1} fill="url(#colorPrice)" />
-            </AreaChart>
-        </ResponsiveContainer>
-      </Card>
       
         <Card className="w-full max-w-md mx-auto">
             <CardHeader>
-              <CardTitle>Invest in {name}</CardTitle>
-              <CardDescription>
-                Enter the amount you want to invest in this asset.
-              </CardDescription>
+                <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center font-bold text-xl">
+                            {getInitials(name)}
+                        </div>
+                        <div>
+                            <CardTitle className="text-2xl">{name}</CardTitle>
+                            <CardDescription className="flex items-center gap-1">
+                                Invest in this company and earn daily profits.
+                                {change >= 0 ? <ArrowUp className="h-4 w-4 text-green-500" /> : <ArrowDown className="h-4 w-4 text-red-500" />}
+                            </CardDescription>
+                        </div>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                        <p className="text-2xl font-bold">৳{price.toFixed(2)}</p>
+                        <p className={`text-sm font-semibold ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                           {change >= 0 ? '+' : ''}{((price * change) / 100).toFixed(2)} ({change.toFixed(2)}%)
+                        </p>
+                    </div>
+                </div>
             </CardHeader>
-            <CardContent className="grid gap-4">
-                 <div className="grid gap-2">
-                    <Label htmlFor="investmentAmount">Investment Amount (৳)</Label>
-                    <Input 
-                        id="investmentAmount"
-                        type="number"
-                        placeholder="e.g., 1000"
-                        value={investmentAmount}
-                        onChange={(e) => setInvestmentAmount(e.target.value)}
-                        className="text-lg"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                        Your available balance: ৳{balance.toFixed(2)}
-                    </p>
+            <CardContent>
+                <div className="bg-muted/50 p-6 rounded-lg">
+                    <CardTitle className="text-lg mb-4">Make an Investment</CardTitle>
+                    <div className="grid gap-2">
+                        <Label htmlFor="investmentAmount">Amount to Invest (৳)</Label>
+                        <Input 
+                            id="investmentAmount"
+                            type="number"
+                            placeholder="100"
+                            value={investmentAmount}
+                            onChange={(e) => setInvestmentAmount(e.target.value)}
+                            className="text-lg h-12"
+                        />
+                         <p className="text-xs text-muted-foreground">
+                            Min: ৳100, Max: ৳10,000
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-2">
+                            Your current balance is <span className="text-primary font-semibold">৳{balance.toFixed(2)}</span>
+                        </p>
+                    </div>
                 </div>
             </CardContent>
             <CardFooter>
                  <Button className="w-full" size="lg" onClick={handleInvestment} disabled={!investmentAmount}>
+                    <Landmark className="mr-2 h-5 w-5"/>
                     Invest Now
                  </Button>
             </CardFooter>
