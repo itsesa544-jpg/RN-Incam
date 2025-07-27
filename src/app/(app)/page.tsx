@@ -80,7 +80,7 @@ export default function HomePage() {
         const elapsedSeconds = TOTAL_DURATION - Math.floor(distance / 1000);
         const elapsedRatio = elapsedSeconds / TOTAL_DURATION;
 
-        const totalDailyEarning = (balance + totalInvested) * DAILY_INCREASE_PERCENTAGE;
+        const totalDailyEarning = totalInvested * DAILY_INCREASE_PERCENTAGE;
         const totalPotentialEarning = elapsedRatio * totalDailyEarning;
         setPotentialEarning(totalPotentialEarning);
       }

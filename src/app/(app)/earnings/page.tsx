@@ -1,7 +1,7 @@
 
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Briefcase } from "lucide-react";
@@ -18,10 +18,14 @@ const initialCompanies = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 export default function EarningsPage() {
-  const { balance } = useAuth();
+  const { investments } = useAuth();
 
-  const totalDailyEarning = balance * DAILY_INCREASE_PERCENTAGE;
-  const totalEarningPotential = initialCompanies.reduce((sum, c) => sum + c.earning, 0);
+  const totalInvested = useMemo(() => {
+    return investments.reduce((acc, investment) => acc + investment.amount, 0);
+  }, [investments]);
+
+  const totalDailyEarning = totalInvested * DAILY_INCREASE_PERCENTAGE;
+  const totalEarningPotential = initialCompanies.reduce((sum, c) => sum + c.earning, 0) || 1;
 
   const companyEarnings = initialCompanies.map(c => {
     const companyEarningRatio = c.earning / totalEarningPotential;
@@ -37,7 +41,7 @@ export default function EarningsPage() {
             <CardTitle>Today's Earning Sources</CardTitle>
           </div>
           <CardDescription>
-            This page shows a detailed breakdown of your potential earnings from each company based on your current balance. The total daily earning is projected at 10% of your balance.
+            This page shows a detailed breakdown of your potential earnings from each company based on your total invested amount. The total daily earning is projected at 10% of your investment.
           </CardDescription>
         </CardHeader>
         <CardContent>
