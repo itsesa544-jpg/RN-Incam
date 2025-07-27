@@ -19,8 +19,8 @@ import { ArrowLeft, Landmark, ArrowDown, ArrowUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
-  const assetId = React.use(params.id);
-  const { balance, assets, getAssetById, addInvestment } = useAuth();
+  const { id: assetId } = React.use(params);
+  const { balance, getAssetById, addInvestment } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -70,7 +70,7 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     return <div className="flex h-full w-full items-center justify-center">Loading...</div>;
   }
 
-  const { name, price, change, category } = asset;
+  const { name, price, change } = asset;
   
   const getInitials = (name: string) => {
     const parts = name.split(/[\s/()]+/);
