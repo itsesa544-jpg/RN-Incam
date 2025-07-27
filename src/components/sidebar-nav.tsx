@@ -24,9 +24,7 @@ const navItems = [
   { href: "/deposit", label: "Deposit", icon: Banknote },
   { href: "/withdraw", label: "Withdraw", icon: LandPlot },
   { href: "/shares", label: "Shares", icon: TrendingUp },
-  { href: "/investments", label: "Investments", icon: Briefcase },
   { href: "/referral", label: "Referral", icon: Share2 },
-  { href: "/earnings", label: "Earnings", icon: DollarSign },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
@@ -63,3 +61,5 @@ export function SidebarNav() {
     </SidebarMenu>
   );
 }
+
+    

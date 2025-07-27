@@ -25,7 +25,6 @@ export interface Asset {
     category: "Currencies" | "Crypto" | "Commodities" | "Stocks";
     price: number;
     change: number;
-    earning: number;
     favorite: boolean;
 }
 
@@ -34,15 +33,12 @@ interface AuthContextType {
   loading: boolean;
   balance: number;
   referralStats: ReferralStats;
-  investments: Investment[];
   assets: Asset[];
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
   login: (user: User) => void;
   logout: () => void;
   updateBalance: (amount: number) => void;
-  addInvestment: (investment: Omit<Investment, 'purchaseDate'>) => void;
-  sellInvestment: (investmentIndex: number) => void;
   incrementReferralClicks: () => void;
   incrementReferralSignups: () => void;
 }
@@ -115,9 +111,8 @@ const generateInitialAssets = (): Asset[] => {
             assets.push({
                 ...assetInfo,
                 category: assetCategory,
-                price: Math.random() * 7 + 3,
-                change: (Math.random() - 0.5) * 0.5,
-                earning: Math.random() * 1,
+                price: Math.random() * 500 + 50,
+                change: (Math.random() - 0.5) * 5,
                 favorite: false,
             });
         });
@@ -131,7 +126,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState<number>(0);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
-  const [investments, setInvestments] = useState<Investment[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -145,14 +139,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(currentUser);
       
         const storedBalance = localStorage.getItem(BALANCE_STORAGE_KEY);
-        const initialBalance = 100; // Always ensure at least 100
+        const initialBalance = 1000; // Start with a higher balance for trading
         const currentBalance = storedBalance ? parseFloat(storedBalance) : initialBalance;
         
-        if (currentBalance < initialBalance) {
-             setBalance(initialBalance);
+        setBalance(currentBalance);
+        if(!storedBalance) {
              localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
-        } else {
-            setBalance(currentBalance);
         }
   
         const storedReferralStats = localStorage.getItem(REFERRAL_STATS_STORAGE_KEY);
@@ -164,11 +156,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem(REFERRAL_STATS_STORAGE_KEY, JSON.stringify(initialStats));
         }
         
-        const storedInvestments = localStorage.getItem(INVESTMENTS_STORAGE_KEY);
-        if (storedInvestments) {
-            setInvestments(JSON.parse(storedInvestments));
-        }
-
         const storedAssets = localStorage.getItem(ASSETS_STORAGE_KEY);
         if (storedAssets) {
             setAssets(JSON.parse(storedAssets));
@@ -188,13 +175,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.removeItem(REFERRER_REWARD_PENDING_KEY);
         }
       } else {
-         setBalance(100);
+         setBalance(1000);
          const initialAssets = generateInitialAssets();
          setAssets(initialAssets);
          localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
       }
     } catch (error) {
       console.error("Failed to parse data from localStorage", error);
+      // If parsing fails, start fresh
       localStorage.clear();
       window.location.reload();
     }
@@ -206,19 +194,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     marketIntervalRef.current = setInterval(() => {
         setAssets(prevAssets => {
             const newAssets = prevAssets.map(asset => {
-                const fluctuation = (Math.random() - 0.5) * 0.25;
-                let newPrice = asset.price + fluctuation;
-
-                if (newPrice > 10) newPrice = 10 - (Math.random() * 0.1);
-                else if (newPrice < 2) newPrice = 2 + (Math.random() * 0.1);
-
+                const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01); // Fluctuate by up to 1%
+                const newPrice = asset.price + fluctuation;
                 const change = newPrice - asset.price;
                 return { ...asset, price: newPrice, change: change };
             });
             localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(newAssets));
             return newAssets;
         });
-    }, 3000); 
+    }, 2000); // Update every 2 seconds
 
     return () => {
         if (marketIntervalRef.current) {
@@ -232,7 +216,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     
-    const initialBalance = 100;
+    const initialBalance = 1000;
     setBalance(initialBalance);
     localStorage.setItem(BALANCE_STORAGE_KEY, String(initialBalance));
     
@@ -244,7 +228,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAssets(initialAssets);
     localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
 
-    setInvestments([]);
     localStorage.removeItem(INVESTMENTS_STORAGE_KEY);
   };
 
@@ -252,7 +235,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setBalance(0);
     setReferralStats({ clicks: 0, signups: 0 });
-    setInvestments([]);
     localStorage.removeItem(USER_STORAGE_KEY);
     localStorage.removeItem(BALANCE_STORAGE_KEY);
     localStorage.removeItem(REFERRAL_STATS_STORAGE_KEY);
@@ -266,26 +248,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem(BALANCE_STORAGE_KEY, String(newBalance));
           return newBalance;
       });
-  };
-
-  const addInvestment = (investment: Omit<Investment, 'purchaseDate'>) => {
-    setInvestments(prevInvestments => {
-        const newInvestment: Investment = {
-            ...investment,
-            purchaseDate: new Date().toISOString(),
-        };
-        const newInvestments = [...prevInvestments, newInvestment];
-        localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(newInvestments));
-        return newInvestments;
-    });
-  };
-
-  const sellInvestment = (investmentIndex: number) => {
-    setInvestments(prevInvestments => {
-        const newInvestments = prevInvestments.filter((_, index) => index !== investmentIndex);
-        localStorage.setItem(INVESTMENTS_STORAGE_KEY, JSON.stringify(newInvestments));
-        return newInvestments;
-    });
   };
 
   const incrementReferralClicks = () => {
@@ -307,8 +269,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const getAssetById = useCallback((id: string) => {
-    return assets.find(asset => asset.id === id);
-  }, [assets]);
+    // Since assets are constantly updating, we need to read from the state
+    // but the state might not be updated yet when this is called.
+    // A better approach would be to get it from a ref or directly from the source if possible
+    // But for this client-side simulation, this should be okay.
+    const currentAssets = JSON.parse(localStorage.getItem(ASSETS_STORAGE_KEY) || "[]") as Asset[];
+    return currentAssets.find(asset => asset.id === id);
+  }, []);
 
   const toggleFavorite = (id: string) => {
     setAssets(prevAssets => {
@@ -330,9 +297,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     referralStats,
     incrementReferralClicks,
     incrementReferralSignups,
-    investments,
-    addInvestment,
-    sellInvestment,
     assets,
     getAssetById,
     toggleFavorite,
@@ -352,3 +316,5 @@ export function useAuth() {
   }
   return context;
 }
+
+    
