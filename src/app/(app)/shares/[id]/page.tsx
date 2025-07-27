@@ -21,19 +21,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import React, { useState, useMemo, useEffect } from "react";
-import { Separator } from "@/components/ui/separator";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 
 const generateInitialChartData = (initialPrice: number) => {
     let lastPrice = initialPrice;
     const data = [];
-    for (let i = 0; i < 23; i++) { // Start with 23 data points
+    for (let i = 0; i < 40; i++) { 
         const open = lastPrice;
         const close = open + (Math.random() - 0.5) * (initialPrice * 0.1); 
         const high = Math.max(open, close) + Math.random() * (initialPrice * 0.05);
         const low = Math.min(open, close) - Math.random() * (initialPrice * 0.05);
         lastPrice = close > 0 ? close : 0.01;
         data.push({
-            hour: `${String(i).padStart(2, '0')}:00`,
+            time: new Date(Date.now() - (40 - i) * 15000).toLocaleTimeString([], { minute: '2-digit', second: '2-digit' }),
             uv: [open, high, low, lastPrice],
         });
     }
@@ -44,7 +52,6 @@ const generateInitialChartData = (initialPrice: number) => {
 const chartConfig = {
   price: {
     label: "Price",
-    color: "hsl(var(--chart-1))",
   },
 } satisfies React.ComponentProps<typeof ChartContainer>["config"];
 
@@ -52,8 +59,12 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
   const companyId = params.id;
   const { balance, updateBalance, addInvestment, companyData } = useAuth();
   const { toast } = useToast();
-  const [buyAmount, setBuyAmount] = useState("");
   
+  const [tradeAmount, setTradeAmount] = useState("100");
+  const [tradeDuration, setTradeDuration] = useState("60"); // in seconds
+  const [activeTrade, setActiveTrade] = useState<{direction: 'up' | 'down', entryPrice: number, expiry: number} | null>(null);
+
+
   const [company, setCompany] = useState<CompanyData | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
 
@@ -61,7 +72,6 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
     const foundCompany = companyData.find(c => c.id.toString() === companyId);
     if (foundCompany) {
         setCompany(foundCompany);
-        // Generate initial chart data only once
         if (chartData.length === 0) {
             setChartData(generateInitialChartData(foundCompany.price));
         }
@@ -75,168 +85,171 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
       const interval = setInterval(() => {
           const latestCompanyData = companyData.find(c => c.id === company.id);
           if (latestCompanyData) {
+              setCompany(latestCompanyData);
               setChartData(prevData => {
                   const now = new Date();
-                  const newHour = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                  const newTime = now.toLocaleTimeString([], { minute: '2-digit', second: '2-digit' });
                   
                   const lastDataPoint = prevData.length > 0 ? prevData[prevData.length - 1].uv[3] : latestCompanyData.price;
                   
                   const newDataPoint = {
-                      hour: newHour,
+                      time: newTime,
                       uv: [
-                          lastDataPoint, // open
-                          Math.max(lastDataPoint, latestCompanyData.price), // high
-                          Math.min(lastDataPoint, latestCompanyData.price), // low
-                          latestCompanyData.price // close
+                          lastDataPoint,
+                          Math.max(lastDataPoint, latestCompanyData.price),
+                          Math.min(lastDataPoint, latestCompanyData.price),
+                          latestCompanyData.price
                       ]
                   };
                   
-                  const newData = [...prevData.slice(1), newDataPoint];
-                  return newData;
+                  return [...prevData.slice(1), newDataPoint];
               });
           }
-      }, 3000); // Same interval as auth context
+      }, 3000);
 
       return () => clearInterval(interval);
   }, [company, companyData]);
+  
+  // Check for trade result
+   useEffect(() => {
+    if (activeTrade && Date.now() > activeTrade.expiry) {
+      const currentPrice = company?.price ?? 0;
+      const { direction, entryPrice } = activeTrade;
+      const tradeAmountNum = parseFloat(tradeAmount);
+      let payout = 0;
+      let resultMessage = "";
 
+      if (direction === 'up' && currentPrice > entryPrice) {
+        payout = tradeAmountNum * 1.9; // 90% profit
+        resultMessage = `You won! Price went up. You earned ৳${(payout - tradeAmountNum).toFixed(2)}.`;
+      } else if (direction === 'down' && currentPrice < entryPrice) {
+        payout = tradeAmountNum * 1.9; // 90% profit
+        resultMessage = `You won! Price went down. You earned ৳${(payout - tradeAmountNum).toFixed(2)}.`;
+      } else {
+         payout = 0; // Lost the trade
+         resultMessage = `You lost. The price didn't go in your favor.`;
+      }
+      
+      updateBalance(payout);
+      
+      toast({
+        title: "Trade Finished",
+        description: resultMessage,
+      });
 
-  const { currentPrice, priceChange, priceChangePercent } = useMemo(() => {
-    if (!company) {
-      return { currentPrice: 0, priceChange: 0, priceChangePercent: 0 };
+      setActiveTrade(null);
     }
-    
-    // Use the live company data for the header
-    const currentPrice = company.price;
-    const priceChange = company.change;
-    const previousPrice = currentPrice - priceChange;
-    const priceChangePercent = previousPrice !== 0 ? (priceChange / previousPrice) * 100 : 0;
-
-    return { currentPrice, priceChange, priceChangePercent };
-  }, [company]);
+  }, [company, activeTrade, toast, updateBalance, tradeAmount]);
 
 
   if (!company) {
-    return <div>Loading company data...</div>;
+    return <div className="flex h-full w-full items-center justify-center">Loading...</div>;
   }
 
-  const handleBuyShares = () => {
-    const amount = parseFloat(buyAmount);
+  const handlePlaceTrade = (direction: 'up' | 'down') => {
+    const amount = parseFloat(tradeAmount);
 
-    if (isNaN(amount)) {
-        toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid number."});
+    if (isNaN(amount) || amount <= 0) {
+        toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid amount."});
         return;
     }
-    if (amount < 100) {
-        toast({ variant: "destructive", title: "Minimum Amount", description: "Minimum purchase amount is ৳100."});
+     if (amount > balance) {
+        toast({ variant: "destructive", title: "Insufficient Balance", description: `You do not have enough funds.`});
         return;
     }
-    if (amount > 10000) {
-        toast({ variant: "destructive", title: "Maximum Amount", description: "Maximum purchase amount is ৳10,000 per transaction."});
-        return;
-    }
-    if (amount > balance) {
-        toast({ variant: "destructive", title: "Insufficient Balance", description: `You do not have enough funds to buy ৳${amount} worth of shares.`});
+    if (activeTrade) {
+        toast({ variant: "destructive", title: "Active Trade", description: `Please wait for the current trade to finish.`});
         return;
     }
 
     // Deduct from balance
     updateBalance(-amount);
 
-    // Add to investments
-    addInvestment({
-        companyId,
-        companyName: company.name,
-        amount,
+    const expiryTime = Date.now() + parseInt(tradeDuration) * 1000;
+    setActiveTrade({
+      direction,
+      entryPrice: company.price,
+      expiry: expiryTime,
     });
 
     toast({
-        title: "Purchase Successful!",
-        description: `You have successfully purchased ৳${amount.toFixed(2)} worth of shares in ${company.name}.`,
+        title: "Trade Placed!",
+        description: `You placed a ৳${amount.toFixed(2)} '${direction.toUpperCase()}' trade.`,
     });
-
-    setBuyAmount("");
   };
 
+  const { currentPrice, priceChange, priceChangePercent } = company;
+  const previousPrice = currentPrice - priceChange;
+  const changePercent = previousPrice !== 0 ? (priceChange / previousPrice) * 100 : 0;
 
   return (
-    <div className="flex flex-col gap-8">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-4xl">{company.name}</CardTitle>
-          <CardDescription>
-            Detailed view of the share performance for {company.name}.
-          </CardDescription>
+    <div className="flex flex-col gap-4">
+      <Card className="border-0 shadow-none bg-transparent">
+        <CardHeader className="p-2 md:p-4">
+            <div className="flex items-center gap-4">
+                 <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center font-bold text-lg">
+                        {company.name.charAt(0)}
+                    </div>
+                    <CardTitle className="text-xl md:text-2xl">{company.name}</CardTitle>
+                </div>
+                 <div className="text-xl md:text-2xl font-bold text-primary">৳{currentPrice.toFixed(2)}</div>
+                 <div className={`text-sm ${priceChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    {priceChange >= 0 ? '+' : ''}{priceChange.toFixed(2)} ({changePercent.toFixed(2)}%)
+                 </div>
+            </div>
         </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-2">
-            <div className="text-3xl font-bold text-primary">৳{currentPrice.toFixed(2)}</div>
-             <div className={`text-sm ${priceChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                {priceChange >= 0 ? '+' : ''}{priceChange.toFixed(2)} ({priceChangePercent.toFixed(2)}%) Today
-             </div>
-          </div>
-          
-           <ChartContainer config={chartConfig} className="h-[250px] w-full">
+        <CardContent className="p-0">
+           <ChartContainer config={chartConfig} className="h-[300px] md:h-[400px] w-full">
             <BarChart
                 accessibilityLayer
                 data={chartData}
-                margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
             >
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="hour" />
-                <YAxis domain={['dataMin - 1', 'dataMax + 1']} allowDataOverflow hide />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--muted) / 0.5)" />
+                <XAxis dataKey="time" tick={{ fill: 'hsl(var(--muted-foreground))' }} tickLine={{ stroke: 'hsl(var(--muted-foreground))' }} />
+                <YAxis domain={['dataMin - 1', 'dataMax + 1']} allowDataOverflow hide orientation="right" />
                 <ChartTooltip
-                    cursor={true}
+                    cursor={{fill: 'hsl(var(--muted)/0.3)'}}
                     content={<ChartTooltipContent
-                        labelFormatter={(value, payload) => {
-                             if(payload && payload.length > 0) {
-                                return `Time: ${payload[0].payload.hour}`
-                             }
-                             return value
-                        }}
-                        formatter={(value: any, name) => {
+                        labelFormatter={(value, payload) => payload?.[0]?.payload.time}
+                        formatter={(value: any) => {
                            if(Array.isArray(value) && value.length === 4) {
                                return [
-                                `Open: ৳${value[0].toFixed(2)}`,
-                                `High: ৳${value[1].toFixed(2)}`,
-                                `Low: ৳${value[2].toFixed(2)}`,
-                                `Close: ৳${value[3].toFixed(2)}`,
+                                <div key="open">Open: <span className="font-bold">৳{value[0].toFixed(2)}</span></div>,
+                                <div key="high">High: <span className="font-bold">৳{value[1].toFixed(2)}</span></div>,
+                                <div key="low">Low: <span className="font-bold">৳{value[2].toFixed(2)}</span></div>,
+                                <div key="close">Close: <span className="font-bold">৳{value[3].toFixed(2)}</span></div>,
                                ]
                            }
-                           return [value, name]
+                           return value
                         }}
                         indicator="dot"
                     />}
                 />
                 <Bar
                     dataKey="uv"
-                    // @ts-ignore
                     shape={(props) => {
                         const { x, y, width, height, payload } = props;
                         if (!payload || !payload.uv) return null;
                         const [open, high, low, close] = payload.uv;
-                        const isGreen = close >= open;
-                        const fill = isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--destructive))';
                         
-                        // This logic is complex, let's use recharts' built-in calculations
-                        const yHigh = y;
-                        const yLow = y;
-                        const yOpen = y;
-                        const yClose = y;
-
-                        // Simplified rendering logic as recharts handles positioning
-                        const candleY = Math.min(props.y, props.y + props.height);
-                        const candleHeight = Math.max(1, Math.abs(props.height));
+                        const isGreen = close >= open;
+                        const fill = isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--chart-3))';
+                        
+                        const candleY = isGreen ? y + height : y;
+                        const candleHeight = Math.max(1, isGreen ? -height : height);
+                        
+                        const highWickY = y;
+                        const lowWickY = y + height;
 
                         return (
-                        <g>
-                            <line x1={x + width / 2} y1={y} x2={x + width / 2} y2={y + height} stroke={fill} strokeWidth={1} />
+                        <g stroke={fill} strokeWidth={1} fill={fill}>
+                            <line x1={x + width / 2} y1={highWickY} x2={x + width / 2} y2={lowWickY} />
                             <rect
                                 x={x}
                                 y={candleY}
                                 width={width}
                                 height={candleHeight}
-                                fill={fill}
                             />
                         </g>
                         );
@@ -247,49 +260,67 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
         </CardContent>
       </Card>
       
-      <Card>
-        <CardHeader>
-            <CardTitle>Trade Shares</CardTitle>
-            <CardDescription>Buy or sell shares for this company.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-             <div>
-                <p className="text-sm text-muted-foreground">Your Current Balance</p>
-                <p className="text-2xl font-bold">৳{balance.toFixed(2)}</p>
-            </div>
-            
-            <Separator />
-            
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg bg-secondary/30">
+        <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-                <Label htmlFor="buyAmount" className="text-base">Buy Shares</Label>
-                <p className="text-xs text-muted-foreground">
-                    Enter the amount of shares you want to purchase. Minimum ৳100.
-                </p>
+                <Label htmlFor="duration">Duration</Label>
+                 <Select onValueChange={setTradeDuration} defaultValue={tradeDuration} disabled={!!activeTrade}>
+                  <SelectTrigger id="duration">
+                    <SelectValue placeholder="Time" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="60">1 Min</SelectItem>
+                    <SelectItem value="180">3 Min</SelectItem>
+                    <SelectItem value="300">5 Min</SelectItem>
+                  </SelectContent>
+                </Select>
+            </div>
+             <div className="grid gap-2">
+                <Label htmlFor="tradeAmount">Amount (৳)</Label>
                 <Input 
-                    id="buyAmount"
+                    id="tradeAmount"
                     type="number"
-                    placeholder="e.g., 500"
-                    value={buyAmount}
-                    onChange={(e) => setBuyAmount(e.target.value)}
+                    placeholder="e.g., 100"
+                    value={tradeAmount}
+                    onChange={(e) => setTradeAmount(e.target.value)}
+                    disabled={!!activeTrade}
+                    className="text-lg"
                 />
             </div>
-        </CardContent>
-        <CardFooter className="flex gap-4">
-            <Button size="lg" className="flex-1" onClick={handleBuyShares}>Buy Shares</Button>
-            <Button size="lg" variant="destructive" className="flex-1" disabled>Sell Shares</Button>
-        </CardFooter>
-      </Card>
+        </div>
 
-       <Card>
-          <CardHeader>
-            <CardTitle>About {company.name}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">
-                This is a placeholder description for {company.name}. In a real application, this section would contain detailed information about the company's business, financial health, and market position.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-2 gap-4">
+            <Button
+              variant="destructive"
+              className="h-auto py-4 text-lg bg-red-600 hover:bg-red-700 text-white"
+              onClick={() => handlePlaceTrade('down')}
+              disabled={!!activeTrade}
+            >
+              <ArrowDown className="mr-2 h-6 w-6" />
+              Down
+            </Button>
+             <Button
+              className="h-auto py-4 text-lg bg-green-600 hover:bg-green-700 text-white"
+              onClick={() => handlePlaceTrade('up')}
+              disabled={!!activeTrade}
+             >
+              <ArrowUp className="mr-2 h-6 w-6" />
+              Up
+            </Button>
+        </div>
+      </div>
+      
+       {activeTrade && (
+         <Card className="w-full max-w-md mx-auto animate-pulse">
+            <CardHeader>
+                <CardTitle className="text-center text-primary">Trade in Progress...</CardTitle>
+                <CardDescription className="text-center">
+                    Expires in {Math.round((activeTrade.expiry - Date.now()) / 1000)}s
+                </CardDescription>
+            </CardHeader>
+         </Card>
+       )}
+
     </div>
   );
 }
