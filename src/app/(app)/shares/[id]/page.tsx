@@ -42,7 +42,7 @@ const generateInitialChartData = (initialPrice: number) => {
 
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
-  const assetId = params.id;
+  const { id: assetId } = React.use(params);
   const { balance, assets, getAssetById, addInvestment } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
