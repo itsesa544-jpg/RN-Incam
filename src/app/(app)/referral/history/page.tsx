@@ -5,11 +5,14 @@ import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, MousePointerClick, Award } from "lucide-react";
 
+const REWARD_PER_CLICK = 1;
+const REWARD_PER_SIGNUP = 5;
+
 export default function ReferralHistoryPage() {
-  const { referralStats, appConfig } = useAuth();
+  const { referralStats } = useAuth();
   
-  const earningsFromClicks = referralStats.clicks * appConfig.referralBonus.click;
-  const earningsFromSignups = referralStats.signups * appConfig.referralBonus.signup;
+  const earningsFromClicks = referralStats.clicks * REWARD_PER_CLICK;
+  const earningsFromSignups = referralStats.signups * REWARD_PER_SIGNUP;
   const totalEarnings = earningsFromClicks + earningsFromSignups;
 
   return (
@@ -65,8 +68,8 @@ export default function ReferralHistoryPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-            <p>✅ <span className="font-semibold">৳{appConfig.referralBonus.click.toFixed(2)}</span> for every click on your referral link.</p>
-            <p>✅ <span className="font-semibold">৳{appConfig.referralBonus.signup.toFixed(2)}</span> for every user who signs up using your link.</p>
+            <p>✅ <span className="font-semibold">৳{REWARD_PER_CLICK.toFixed(2)}</span> for every click on your referral link.</p>
+            <p>✅ <span className="font-semibold">৳{REWARD_PER_SIGNUP.toFixed(2)}</span> for every user who signs up using your link.</p>
             <p className="text-sm text-muted-foreground pt-2">Rewards are added to your main balance automatically. Keep sharing!</p>
         </CardContent>
       </Card>

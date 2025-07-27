@@ -27,12 +27,15 @@ import Link from "next/link";
 
 type DepositStep = "form" | "instructions" | "pending";
 
+const agentNumberBkash = "01753567152";
+const agentNumberNagad = "01792157184";
+
 export default function DepositPage() {
   const [step, setStep] = useState<DepositStep>("form");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [transactionId, setTransactionId] = useState("");
-  const { updateBalance, appConfig } = useAuth();
+  const { updateBalance } = useAuth();
   const { toast } = useToast();
 
   const handleProceed = () => {
@@ -102,7 +105,7 @@ export default function DepositPage() {
     handleReset();
   }
 
-  const agentNumber = appConfig.paymentNumbers[method as keyof typeof appConfig.paymentNumbers] || "";
+  const agentNumber = method === 'bKash' ? agentNumberBkash : agentNumberNagad;
 
   if (step === "instructions") {
     return (

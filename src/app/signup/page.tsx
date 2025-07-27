@@ -18,7 +18,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 
 const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
-const APP_CONFIG_KEY = "app_config";
 
 export default function SignupPage() {
   const [identifier, setIdentifier] = useState("");
@@ -36,17 +35,11 @@ export default function SignupPage() {
   useEffect(() => {
     const refCode = searchParams.get('ref');
     if (refCode) {
-      try {
-        const storedConfig = localStorage.getItem(APP_CONFIG_KEY);
-        const config = storedConfig ? JSON.parse(storedConfig) : { referralBonus: { click: 1 } };
-        const clickReward = config.referralBonus.click || 1;
-        
-        console.log(`User arrived with referral code: ${refCode}. Queueing click reward of ${clickReward}.`);
-        localStorage.setItem(REFERRER_REWARD_PENDING_KEY, String(clickReward));
-      } catch (error) {
-        console.error("Could not process referral click reward:", error);
-        localStorage.setItem(REFERRER_REWARD_PENDING_KEY, '1'); // Fallback to 1
-      }
+      // For simplicity, we just store a flag that a reward is pending.
+      // In a real app, you'd associate this with the referrer's ID.
+      // We'll credit a "click" reward.
+      console.log(`User arrived with referral code: ${refCode}. Queueing click reward.`);
+      localStorage.setItem(REFERRER_REWARD_PENDING_KEY, '1');
     }
   }, [searchParams]);
 
@@ -59,20 +52,12 @@ export default function SignupPage() {
 
       const refCode = searchParams.get('ref');
       if (refCode) {
-        try {
-          const storedConfig = localStorage.getItem(APP_CONFIG_KEY);
-          const config = storedConfig ? JSON.parse(storedConfig) : { referralBonus: { click: 1, signup: 5 } };
-          const signupReward = config.referralBonus.signup || 5;
-
-          console.log(`User signed up with referral code: ${refCode}. Queueing signup reward for referrer.`);
-          const currentReward = parseFloat(localStorage.getItem(REFERRER_REWARD_PENDING_KEY) || '0');
-          const newTotalReward = currentReward + signupReward;
-          localStorage.setItem(REFERRER_REWARD_PENDING_KEY, String(newTotalReward));
-        } catch(error) {
-          console.error("Could not process referral signup reward:", error);
-          const currentReward = parseFloat(localStorage.getItem(REFERRER_REWARD_PENDING_KEY) || '0');
-          localStorage.setItem(REFERRER_REWARD_PENDING_KEY, String(currentReward + 5)); // Fallback
-        }
+        console.log(`User signed up with referral code: ${refCode}. Queueing signup reward for referrer.`);
+        // Add signup reward to any pending click reward
+        const currentReward = parseFloat(localStorage.getItem(REFERRER_REWARD_PENDING_KEY) || '0');
+        const signupReward = 5;
+        const newTotalReward = currentReward + signupReward;
+        localStorage.setItem(REFERRER_REWARD_PENDING_KEY, String(newTotalReward));
       }
       router.push("/");
     } else {

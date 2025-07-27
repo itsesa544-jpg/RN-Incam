@@ -29,19 +29,6 @@ export interface Asset {
     favorite: boolean;
 }
 
-// Configurable settings managed by admin
-interface AppConfig {
-    paymentNumbers: {
-        bKash: string;
-        Nagad: string;
-    };
-    referralBonus: {
-        click: number;
-        signup: number;
-    };
-    withdrawalsEnabled: boolean;
-}
-
 interface AuthContextType {
   user: User | null;
   loading: boolean;
@@ -53,7 +40,6 @@ interface AuthContextType {
   investments: Investment[];
   totalInvested: number;
   dailyProfit: number;
-  appConfig: AppConfig;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
   login: (user: User) => void;
@@ -62,7 +48,6 @@ interface AuthContextType {
   updateAvatar: (url: string) => void;
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
-  reloadConfig: () => void; // Function to reload config from localStorage
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -74,7 +59,6 @@ const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const INVESTMENTS_STORAGE_KEY = "app_investments";
 const ASSETS_STORAGE_KEY = "app_assets";
-const APP_CONFIG_KEY = "app_config"; // Key for admin-controlled settings
 
 const initialAssetData = {
     "Currencies": [
@@ -149,19 +133,6 @@ const generateUserId = () => {
     return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-const getDefaultConfig = (): AppConfig => ({
-    paymentNumbers: {
-        bKash: "01753567152",
-        Nagad: "01792157184",
-    },
-    referralBonus: {
-        click: 1,
-        signup: 5,
-    },
-    withdrawalsEnabled: true,
-});
-
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const [user, setUser] = useState<User | null>(null);
@@ -174,29 +145,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [totalInvested, setTotalInvested] = useState(0);
   const [dailyProfit, setDailyProfit] = useState(0);
-  const [appConfig, setAppConfig] = useState<AppConfig>(getDefaultConfig());
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  const loadConfig = () => {
-    try {
-        const storedConfig = localStorage.getItem(APP_CONFIG_KEY);
-        if (storedConfig) {
-            setAppConfig(JSON.parse(storedConfig));
-        } else {
-            // If no config, set the default one in localStorage
-            localStorage.setItem(APP_CONFIG_KEY, JSON.stringify(getDefaultConfig()));
-        }
-    } catch (error) {
-        console.error("Failed to parse app config from localStorage", error);
-        setAppConfig(getDefaultConfig());
-    }
-  };
 
   useEffect(() => {
     // Check for user, balance and other data in localStorage on initial load
     try {
-      loadConfig(); // Load app config first
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
       if (storedUser) {
         const currentUser = JSON.parse(storedUser);
@@ -401,8 +355,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     dailyProfit,
     addInvestment,
     sellInvestment,
-    appConfig,
-    reloadConfig: loadConfig,
   };
 
   return (

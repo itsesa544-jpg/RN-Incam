@@ -29,7 +29,7 @@ import { Terminal } from "lucide-react";
 
 
 export default function WithdrawPage() {
-  const { balance, updateBalance, appConfig } = useAuth();
+  const { balance, updateBalance } = useAuth();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -73,27 +73,6 @@ export default function WithdrawPage() {
     setMethod("");
     setAccountNumber("");
     setIsPending(false);
-  }
-
-  if (!appConfig.withdrawalsEnabled) {
-    return (
-        <div className="flex flex-col gap-8 items-center text-center">
-            <h1 className="text-3xl font-bold">Withdrawals Disabled</h1>
-            <Card className="w-full max-w-md">
-                <CardHeader>
-                    <div className="mx-auto bg-destructive/10 p-3 rounded-full">
-                       <PowerOff className="h-10 w-10 text-destructive"/>
-                    </div>
-                     <CardTitle>Service Temporarily Unavailable</CardTitle>
-                </CardHeader>
-                <CardContent>
-                     <CardDescription>
-                        Withdrawals are currently disabled by the admin for maintenance or other reasons. Please check back later or contact support for more information.
-                     </CardDescription>
-                </CardContent>
-            </Card>
-        </div>
-    )
   }
 
   if (isPending) {
