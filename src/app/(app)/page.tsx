@@ -53,18 +53,20 @@ export default function HomePage() {
                 </CardContent>
             </Card>
             
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Total Invested</CardTitle>
-                    <Briefcase className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                     <div className="text-2xl font-bold">
-                        ৳{totalInvested.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
-                    <p className="text-xs text-muted-foreground">Across {investments.length} asset(s)</p>
-                </CardContent>
-            </Card>
+            <Link href="/investments" className="lg:col-span-1">
+                <Card className="h-full hover:bg-accent cursor-pointer">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Total Invested</CardTitle>
+                        <Briefcase className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                         <div className="text-2xl font-bold">
+                            ৳{totalInvested.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                        <p className="text-xs text-muted-foreground">Across {investments.length} asset(s)</p>
+                    </CardContent>
+                </Card>
+            </Link>
 
             <Link href="/earnings" className="lg:col-span-1">
                  <Card className="h-full hover:bg-accent cursor-pointer">
