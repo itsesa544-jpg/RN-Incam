@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import React, { useState, useEffect } from "react";
-import { ArrowDown, ArrowUp, Briefcase } from "lucide-react";
+import { ArrowDown, ArrowUp, Briefcase, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
@@ -92,6 +92,12 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
 
   return (
     <div className="flex flex-col gap-8">
+       <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+          <ArrowLeft />
+        </Button>
+        <h1 className="text-xl font-bold">{name}</h1>
+      </div>
       <Card>
         <CardHeader>
           <div className="flex items-start justify-between">

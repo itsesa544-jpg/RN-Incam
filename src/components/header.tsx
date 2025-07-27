@@ -10,17 +10,32 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, LogOut, Bell } from "lucide-react";
+import { UserCircle, LogOut, Bell, Sun, Moon } from "lucide-react";
 import { SidebarTrigger, useSidebar } from "./ui/sidebar";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+
 
 export function Header({ children }: { children?: React.ReactNode }) {
   const { isMobile } = useSidebar();
   const { user, logout } = useAuth();
   const router = useRouter();
+  const [theme, setTheme] = useState("dark");
+
+  useEffect(() => {
+    const storedTheme = localStorage.getItem("theme") || "dark";
+    setTheme(storedTheme);
+    document.documentElement.className = storedTheme;
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+    document.documentElement.className = newTheme;
+  };
 
   const handleLogout = () => {
     logout();
@@ -32,6 +47,12 @@ export function Header({ children }: { children?: React.ReactNode }) {
       {!isMobile && <SidebarTrigger />}
       <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
         <div className="ml-auto flex items-center gap-4 md:gap-2 lg:gap-4">
+          <Button variant="outline" size="icon" onClick={toggleTheme}>
+            <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+            <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+            <span className="sr-only">Toggle theme</span>
+          </Button>
+
           <Button variant="outline" size="icon">
             <Bell className="h-[1.2rem] w-[1.2rem]" />
             <span className="sr-only">Toggle notifications</span>
