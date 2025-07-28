@@ -182,7 +182,7 @@ const initialAssetData = {
     ]
 };
 
-const IS_PRODUCTION_READY = false;
+const IS_PRODUCTION_READY = true;
 
 const generateInitialAssets = (): Asset[] => {
     const assets: Asset[] = [];
@@ -192,7 +192,7 @@ const generateInitialAssets = (): Asset[] => {
             assets.push({
                 ...assetInfo,
                 category: assetCategory,
-                price: Math.random() * 500 + 50,
+                price: Math.random() * 9 + 1,
                 change: (Math.random() - 0.5) * 5,
                 favorite: false,
             });
@@ -236,7 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const getLocalStorageItem = (key: string) => {
     if (typeof window === 'undefined') return null;
-    if (IS_PRODUCTION_READY) return null;
+    if (IS_PRODUCTION_READY && key === ALL_USERS_DATA_KEY) return null;
     return localStorage.getItem(key);
   };
   
@@ -609,7 +609,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           title: "Withdrawal Approved",
           description: `The withdrawal of ${formatCurrency(requestToHandle.amount)} for ${requestToHandle.userIdentifier} has been approved.`
         });
-      } else if (newStatus === 'rejected') {
+      } else if (requestToHandle && newStatus === 'rejected') {
         toast({
           variant: "destructive",
           title: "Withdrawal Rejected",
