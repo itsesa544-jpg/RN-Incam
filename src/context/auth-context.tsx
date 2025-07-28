@@ -40,6 +40,18 @@ export interface DepositRequest {
   date: string;
 }
 
+export interface WithdrawalRequest {
+  id: string;
+  userId: string;
+  userIdentifier: string;
+  amount: number;
+  method: string;
+  accountNumber: string;
+  status: 'pending' | 'approved' | 'rejected';
+  date: string;
+}
+
+
 type AccountMode = 'real' | 'demo';
 
 interface AuthContextType {
@@ -57,17 +69,20 @@ interface AuthContextType {
   dailyProfit: number;
   accountMode: AccountMode;
   depositRequests: DepositRequest[];
+  withdrawalRequests: WithdrawalRequest[];
   setAccountMode: (mode: AccountMode) => void;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
   login: (user: User) => void;
   logout: () => void;
-  updateBalance: (amount: number, mode?: AccountMode) => void;
+  updateBalance: (amount: number, mode?: AccountMode, targetUserIdentifier?: string) => void;
   updateAvatar: (url: string) => void;
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
   addDepositRequest: (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
   handleDepositRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
+  addWithdrawalRequest: (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
+  handleWithdrawalRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -78,7 +93,8 @@ const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const ASSETS_STORAGE_KEY = "app_assets";
 const ACCOUNT_MODE_KEY = "app_account_mode";
-const DEPOSIT_REQUESTS_KEY = "app_deposit_requests_all_users"; // Changed key for clarity
+const DEPOSIT_REQUESTS_KEY = "app_deposit_requests_all_users";
+const WITHDRAWAL_REQUESTS_KEY = "app_withdrawal_requests_all_users";
 
 const REAL_BALANCE_KEY = "app_real_balance";
 const REAL_INVESTMENTS_KEY = "app_real_investments";
@@ -177,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [assets, setAssets] = useState<Asset[]>([]);
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
+  const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -214,6 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Global data
         setAssets(JSON.parse(localStorage.getItem(ASSETS_STORAGE_KEY) || "[]"));
         setDepositRequests(JSON.parse(localStorage.getItem(DEPOSIT_REQUESTS_KEY) || "[]"));
+        setWithdrawalRequests(JSON.parse(localStorage.getItem(WITHDRAWAL_REQUESTS_KEY) || "[]"));
         
       } else {
          const initialAssets = generateInitialAssets();
@@ -229,6 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     marketIntervalRef.current = setInterval(() => {
         setAssets(prevAssets => {
+            if (prevAssets.length === 0) return [];
             const newAssets = prevAssets.map(asset => {
                 const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01);
                 const newPrice = Math.max(0.01, asset.price + fluctuation);
@@ -291,10 +310,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     // Global data
     localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
-    
-    // For this simulation, we clear all deposit requests on new user login
     localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify([])); 
     setDepositRequests([]);
+    localStorage.setItem(WITHDRAWAL_REQUESTS_KEY, JSON.stringify([]));
+    setWithdrawalRequests([]);
   };
 
   const logout = () => {
@@ -463,6 +482,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
   };
 
+  const addWithdrawalRequest = (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+    if (!user) return;
+    // Hold the balance
+    updateBalance(-request.amount, 'real');
+
+    const newRequest: WithdrawalRequest = {
+      id: `wd_${new Date().getTime()}`,
+      userId: userId,
+      userIdentifier: user.identifier,
+      ...request,
+      status: 'pending',
+      date: new Date().toISOString(),
+    };
+    const allRequests: WithdrawalRequest[] = JSON.parse(localStorage.getItem(WITHDRAWAL_REQUESTS_KEY) || "[]");
+    const updatedRequests = [...allRequests, newRequest];
+    localStorage.setItem(WITHDRAWAL_REQUESTS_KEY, JSON.stringify(updatedRequests));
+    setWithdrawalRequests(updatedRequests);
+  };
+
+  const handleWithdrawalRequest = (requestId: string, newStatus: 'approved' | 'rejected') => {
+    const allRequests: WithdrawalRequest[] = JSON.parse(localStorage.getItem(WITHDRAWAL_REQUESTS_KEY) || "[]");
+    let requestToHandle: WithdrawalRequest | undefined;
+
+    const updatedRequests = allRequests.map(req => {
+      if (req.id === requestId) {
+        requestToHandle = { ...req, status: newStatus };
+        return requestToHandle;
+      }
+      return req;
+    });
+
+    localStorage.setItem(WITHDRAWAL_REQUESTS_KEY, JSON.stringify(updatedRequests));
+    setWithdrawalRequests(updatedRequests);
+
+    if (requestToHandle) {
+      if (newStatus === 'approved') {
+        // Balance was already deducted (held) when the request was made.
+        toast({
+          title: "Withdrawal Approved",
+          description: `The withdrawal of ৳${requestToHandle.amount} for ${requestToHandle.userIdentifier} has been approved.`
+        });
+      } else if (newStatus === 'rejected') {
+        // Return the held balance to the user.
+        updateBalance(requestToHandle.amount, 'real', requestToHandle.userIdentifier);
+        toast({
+          variant: "destructive",
+          title: "Withdrawal Rejected",
+          description: `The request for ৳${requestToHandle.amount} from ${requestToHandle.userIdentifier} was rejected. The amount has been returned to their balance.`
+        });
+      }
+    }
+  };
+
+
   const contextValue: AuthContextType = {
     user,
     loading,
@@ -478,6 +551,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     dailyProfit,
     accountMode,
     depositRequests,
+    withdrawalRequests,
     setAccountMode,
     getAssetById,
     toggleFavorite,
@@ -489,6 +563,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sellInvestment,
     addDepositRequest,
     handleDepositRequest,
+    addWithdrawalRequest,
+    handleWithdrawalRequest,
   };
 
   return (
@@ -505,5 +581,3 @@ export function useAuth() {
   }
   return context;
 }
-
-    

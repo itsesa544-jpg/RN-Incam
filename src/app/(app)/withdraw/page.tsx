@@ -29,7 +29,7 @@ import { Terminal } from "lucide-react";
 
 
 export default function WithdrawPage() {
-  const { balance, updateBalance, accountMode } = useAuth();
+  const { balance, accountMode, addWithdrawalRequest } = useAuth();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -56,10 +56,12 @@ export default function WithdrawPage() {
       return;
     }
 
-    // Deduct from balance
-    updateBalance(-withdrawAmount);
+    addWithdrawalRequest({
+      amount: withdrawAmount,
+      method,
+      accountNumber,
+    });
 
-    // Set pending state
     setIsPending(true);
 
     toast({

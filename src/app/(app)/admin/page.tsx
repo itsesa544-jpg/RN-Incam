@@ -8,10 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { useAuth, DepositRequest } from '@/context/auth-context';
+import { useAuth } from '@/context/auth-context';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { Check, X, ArrowLeft } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const BkashIcon = () => (
     <svg width="24" height="24" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
@@ -32,9 +32,10 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const { toast } = useToast();
   const router = useRouter();
-  const { depositRequests, handleDepositRequest, loading } = useAuth();
+  const { depositRequests, handleDepositRequest, withdrawalRequests, handleWithdrawalRequest, loading } = useAuth();
   
-  const pendingRequests = depositRequests.filter(req => req.status === 'pending');
+  const pendingDepositRequests = depositRequests.filter(req => req.status === 'pending');
+  const pendingWithdrawalRequests = withdrawalRequests.filter(req => req.status === 'pending');
 
   useEffect(() => {
     if (sessionStorage.getItem('adminAuthenticated') === 'true') {
@@ -120,62 +121,125 @@ export default function AdminPage() {
             <Button onClick={handleLogout} variant="destructive">Logout</Button>
         </div>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Pending Deposit Requests</CardTitle>
-          <CardDescription>
-            Review and approve or reject user deposit requests.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-           {pendingRequests.length > 0 ? (
-             <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>User ID</TableHead>
-                        <TableHead>User Identifier</TableHead>
-                        <TableHead>Amount</TableHead>
-                        <TableHead>Method</TableHead>
-                        <TableHead>Trx ID</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {pendingRequests.map((req) => (
-                        <TableRow key={req.id}>
-                            <TableCell className="font-mono">{req.userId}</TableCell>
-                            <TableCell>{req.userIdentifier}</TableCell>
-                            <TableCell className="font-medium">৳{req.amount.toFixed(2)}</TableCell>
-                            <TableCell>
-                                <div className="flex items-center gap-2">
-                                    {req.method === 'bKash' ? <BkashIcon /> : <NagadIcon />}
-                                    {req.method}
-                                </div>
-                            </TableCell>
-                            <TableCell className="font-mono">{req.transactionId}</TableCell>
-                            <TableCell>{new Date(req.date).toLocaleString()}</TableCell>
-                            <TableCell className="text-right space-x-2">
-                                <Button variant="ghost" size="icon" className="bg-green-500/10 hover:bg-green-500/20" onClick={() => handleDepositRequest(req.id, 'approved')}>
-                                    <Check className="h-4 w-4 text-green-500" />
-                                </Button>
-                                <Button variant="ghost" size="icon" className="bg-red-500/10 hover:bg-red-500/20" onClick={() => handleDepositRequest(req.id, 'rejected')}>
-                                    <X className="h-4 w-4 text-red-500" />
-                                </Button>
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-             </Table>
-           ) : (
-             <div className="text-center py-20 text-muted-foreground">
-                <p>No pending deposit requests.</p>
-             </div>
-           )}
-        </CardContent>
-      </Card>
+      
+      <Tabs defaultValue="deposits" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="deposits">Deposit Requests</TabsTrigger>
+          <TabsTrigger value="withdrawals">Withdrawal Requests</TabsTrigger>
+        </TabsList>
+        <TabsContent value="deposits">
+            <Card>
+                <CardHeader>
+                <CardTitle>Pending Deposit Requests</CardTitle>
+                <CardDescription>
+                    Review and approve or reject user deposit requests.
+                </CardDescription>
+                </CardHeader>
+                <CardContent>
+                {pendingDepositRequests.length > 0 ? (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>User ID</TableHead>
+                                <TableHead>User Identifier</TableHead>
+                                <TableHead>Amount</TableHead>
+                                <TableHead>Method</TableHead>
+                                <TableHead>Trx ID</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {pendingDepositRequests.map((req) => (
+                                <TableRow key={req.id}>
+                                    <TableCell className="font-mono">{req.userId}</TableCell>
+                                    <TableCell>{req.userIdentifier}</TableCell>
+                                    <TableCell className="font-medium">৳{req.amount.toFixed(2)}</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            {req.method === 'bKash' ? <BkashIcon /> : <NagadIcon />}
+                                            {req.method}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="font-mono">{req.transactionId}</TableCell>
+                                    <TableCell>{new Date(req.date).toLocaleString()}</TableCell>
+                                    <TableCell className="text-right space-x-2">
+                                        <Button variant="ghost" size="icon" className="bg-green-500/10 hover:bg-green-500/20" onClick={() => handleDepositRequest(req.id, 'approved')}>
+                                            <Check className="h-4 w-4 text-green-500" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="bg-red-500/10 hover:bg-red-500/20" onClick={() => handleDepositRequest(req.id, 'rejected')}>
+                                            <X className="h-4 w-4 text-red-500" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <div className="text-center py-20 text-muted-foreground">
+                        <p>No pending deposit requests.</p>
+                    </div>
+                )}
+                </CardContent>
+            </Card>
+        </TabsContent>
+        <TabsContent value="withdrawals">
+             <Card>
+                <CardHeader>
+                <CardTitle>Pending Withdrawal Requests</CardTitle>
+                <CardDescription>
+                    Review and approve or reject user withdrawal requests.
+                </CardDescription>
+                </CardHeader>
+                <CardContent>
+                {pendingWithdrawalRequests.length > 0 ? (
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>User ID</TableHead>
+                                <TableHead>User Identifier</TableHead>
+                                <TableHead>Amount</TableHead>
+                                <TableHead>Method</TableHead>
+                                <TableHead>Account No.</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {pendingWithdrawalRequests.map((req) => (
+                                <TableRow key={req.id}>
+                                    <TableCell className="font-mono">{req.userId}</TableCell>
+                                    <TableCell>{req.userIdentifier}</TableCell>
+                                    <TableCell className="font-medium">৳{req.amount.toFixed(2)}</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            {req.method === 'bKash' ? <BkashIcon /> : <NagadIcon />}
+                                            {req.method}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="font-mono">{req.accountNumber}</TableCell>
+                                    <TableCell>{new Date(req.date).toLocaleString()}</TableCell>
+                                    <TableCell className="text-right space-x-2">
+                                        <Button variant="ghost" size="icon" className="bg-green-500/10 hover:bg-green-500/20" onClick={() => handleWithdrawalRequest(req.id, 'approved')}>
+                                            <Check className="h-4 w-4 text-green-500" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="bg-red-500/10 hover:bg-red-500/20" onClick={() => handleWithdrawalRequest(req.id, 'rejected')}>
+                                            <X className="h-4 w-4 text-red-500" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                     </Table>
+                ) : (
+                    <div className="text-center py-20 text-muted-foreground">
+                        <p>No pending withdrawal requests.</p>
+                    </div>
+                )}
+                </CardContent>
+            </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
-
-    
