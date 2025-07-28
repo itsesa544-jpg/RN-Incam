@@ -10,8 +10,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useAuth, ReferralStats } from '@/context/auth-context';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Check, X, ArrowLeft, Award, MousePointerClick, Users } from 'lucide-react';
+import { Check, X, ArrowLeft, Award, MousePointerClick, Users, Banknote, LandPlot } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from '@/lib/utils';
 
 const REWARD_PER_CLICK = 1;
 const REWARD_PER_SIGNUP = 5;
@@ -28,6 +29,13 @@ const NagadIcon = () => (
         <path d="M12.012 3.93c-4.303 0-7.85 3.46-7.85 7.728 0 4.27 3.547 7.73 7.85 7.73 4.304 0 7.85-3.46 7.85-7.73 0-4.268-3.546-7.728-7.85-7.728zm-3.084 4.54h6.168c.27 0 .49.22.49.49v1.22c0 .27-.22.49-.49.49h-2.146v.49c0 .27-.22.49-.49.49h-1.22c-.27 0-.49-.22-.49-.49v-.49H8.928c-.27 0-.49-.22-.49-.49V8.96c0-.27.22-.49.49-.49zm1.47 4.144h3.228c.27 0 .49.22.49.49v1.22c0 .27-.22.49-.49.49h-3.228c-.27 0-.49-.22-.49-.49v-1.22c0-.27.22-.49.49-.49z" fill="#fff"/>
     </svg>
 );
+
+const adminTabs = [
+    { value: "deposits", label: "Deposits", icon: Banknote },
+    { value: "withdrawals", label: "Withdrawals", icon: LandPlot },
+    { value: "users", label: "Users", icon: Users },
+    { value: "referrals", label: "Referrals", icon: Award },
+];
 
 interface ReferralInfo {
     identifier: string;
@@ -152,11 +160,13 @@ export default function AdminPage() {
       </div>
       
       <Tabs defaultValue="deposits" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="deposits">Deposit Requests</TabsTrigger>
-          <TabsTrigger value="withdrawals">Withdrawal Requests</TabsTrigger>
-          <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="referrals">Referrals</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-4 h-auto">
+          {adminTabs.map((tab) => (
+             <TabsTrigger key={tab.value} value={tab.value} className="flex flex-col gap-1 h-full py-2">
+                <tab.icon className="h-5 w-5"/>
+                <span className="text-xs">{tab.label}</span>
+             </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent value="deposits">
             <Card>
@@ -357,5 +367,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
