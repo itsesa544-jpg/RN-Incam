@@ -71,11 +71,13 @@ export default function DepositPage() {
   };
 
   const handleConfirmDeposit = () => {
-    if (!transactionId) {
+    // Basic validation for transaction ID (e.g., alphanumeric and a certain length)
+    const trxIdRegex = /^[a-zA-Z0-9]{8,12}$/;
+    if (!transactionId || !trxIdRegex.test(transactionId)) {
          toast({
             variant: "destructive",
-            title: "Transaction ID Required",
-            description: "Please enter the transaction ID from your payment.",
+            title: "Invalid Transaction ID",
+            description: "Please enter a valid transaction ID (e.g., 9X8Y7Z6A5B). It should be 8-12 alphanumeric characters.",
         });
         return;
     }

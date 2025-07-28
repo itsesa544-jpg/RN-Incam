@@ -16,12 +16,15 @@ import { useAuth } from "@/context/auth-context";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
+
 
 export default function LoginPage() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const { user, login } = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (user) {
@@ -31,12 +34,28 @@ export default function LoginPage() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    // This is a mock login. In a real app, you'd call an API.
-    if (identifier && password) {
-      login({ identifier });
+    
+    // Special admin login
+    if (identifier === '01792157184' && password === 'Mdesa1111') {
+      const success = login({ fullName: 'Admin', identifier, password });
+      if (success) {
+        toast({ title: 'Admin Login Successful', description: 'Welcome, Admin!' });
+        router.push("/");
+      }
+      return;
+    }
+
+    const success = login({ identifier, password });
+
+    if (success) {
+      toast({ title: 'Login Successful', description: 'Welcome back!' });
       router.push("/");
     } else {
-      alert("Please enter email/phone and password.");
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Incorrect email/phone or password. Please try again.",
+      });
     }
   };
   
@@ -94,5 +113,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
-    

@@ -16,15 +16,18 @@ import { useAuth } from "@/context/auth-context";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
 
-const REFERRER_REWARD_PENDING_KEY = "app_referrer_reward_pending";
 
 export default function SignupPage() {
+  const [fullName, setFullName] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const { user, login } = useAuth();
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const { user, signup } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (user) {
@@ -32,36 +35,38 @@ export default function SignupPage() {
     }
   }, [user, router]);
   
-  useEffect(() => {
-    const refCode = searchParams.get('ref');
-    if (refCode) {
-      // For simplicity, we just store a flag that a reward is pending.
-      // In a real app, you'd associate this with the referrer's ID.
-      // We'll credit a "click" reward.
-      console.log(`User arrived with referral code: ${refCode}. Queueing click reward.`);
-      localStorage.setItem(REFERRER_REWARD_PENDING_KEY, '1');
-    }
-  }, [searchParams]);
-
-
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
-    if (identifier && password) {
-      // For this prototype, signup immediately logs the user in.
-      login({ identifier });
-
-      const refCode = searchParams.get('ref');
-      if (refCode) {
-        console.log(`User signed up with referral code: ${refCode}. Queueing signup reward for referrer.`);
-        // Add signup reward to any pending click reward
-        const currentReward = parseFloat(localStorage.getItem(REFERRER_REWARD_PENDING_KEY) || '0');
-        const signupReward = 5;
-        const newTotalReward = currentReward + signupReward;
-        localStorage.setItem(REFERRER_REWARD_PENDING_KEY, String(newTotalReward));
+    if (password !== confirmPassword) {
+      toast({
+        variant: "destructive",
+        title: "Passwords do not match",
+        description: "Please check your password and try again.",
+      });
+      return;
+    }
+    
+    if (fullName && identifier && password) {
+      const success = signup({ fullName, identifier, password }, searchParams.get('ref'));
+      if (success) {
+        toast({
+          title: "Signup Successful!",
+          description: "You have been logged in.",
+        });
+        router.push("/");
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Signup Failed",
+          description: "An account with this email or phone already exists.",
+        });
       }
-      router.push("/");
     } else {
-      alert("Please enter email/phone and password.");
+      toast({
+        variant: "destructive",
+        title: "Missing Information",
+        description: "Please fill out all fields.",
+      });
     }
   };
   
@@ -80,6 +85,17 @@ export default function SignupPage() {
         </CardHeader>
         <form onSubmit={handleSignup}>
           <CardContent className="grid gap-4">
+             <div className="grid gap-2">
+              <Label htmlFor="fullName">Full Name</Label>
+              <Input
+                id="fullName"
+                type="text"
+                placeholder="Enter your full name"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+            </div>
             <div className="grid gap-2">
               <Label htmlFor="identifier">Email or Phone</Label>
               <Input
@@ -102,6 +118,17 @@ export default function SignupPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+            <div className="grid gap-2">
+              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Input 
+                id="confirmPassword" 
+                type="password" 
+                required
+                placeholder="Confirm your password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
           </CardContent>
           <CardFooter className="flex flex-col">
             <Button className="w-full" type="submit">
@@ -119,5 +146,3 @@ export default function SignupPage() {
     </div>
   );
 }
-
-    

@@ -83,8 +83,6 @@ export function Header({ children }: { children?: React.ReactNode }) {
        setAdminLoginOpen(false);
        setUsername('');
        setPassword('');
-    } else {
-      setAdminLoginOpen(true);
     }
   }
 
@@ -94,10 +92,8 @@ export function Header({ children }: { children?: React.ReactNode }) {
   };
 
    const getInitials = (identifier: string) => {
-    if (identifier) {
-      return identifier.charAt(0).toUpperCase();
-    }
-    return <User className="h-5 w-5" />;
+    if (!identifier) return <User className="h-5 w-5" />;
+    return identifier.charAt(0).toUpperCase();
   };
 
   return (
@@ -132,7 +128,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>
-                  {user ? user.identifier : "My Account"}
+                  {user ? user.fullName : "My Account"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <Link href="/profile" passHref>
@@ -172,7 +168,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="col-span-3"
-                    placeholder="01792157184"
+                    placeholder="Admin username"
                     autoComplete="username"
                     />
                 </div>
@@ -200,5 +196,3 @@ export function Header({ children }: { children?: React.ReactNode }) {
     </>
   );
 }
-
-    
