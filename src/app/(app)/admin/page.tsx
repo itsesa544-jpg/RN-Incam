@@ -8,10 +8,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/auth-context';
+import { useAuth, ReferralStats } from '@/context/auth-context';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Check, X, ArrowLeft } from 'lucide-react';
+import { Check, X, ArrowLeft, Award, MousePointerClick, Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const REWARD_PER_CLICK = 1;
+const REWARD_PER_SIGNUP = 5;
 
 const BkashIcon = () => (
     <svg width="24" height="24" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
@@ -26,6 +29,11 @@ const NagadIcon = () => (
     </svg>
 );
 
+interface ReferralInfo {
+    identifier: string;
+    stats: ReferralStats;
+}
+
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [username, setUsername] = useState('');
@@ -39,9 +47,16 @@ export default function AdminPage() {
       handleWithdrawalRequest,
       allUsers,
       formatCurrency,
-      loading 
+      loading,
+      getAllReferralStats
   } = useAuth();
   
+  const [allReferralStats, setAllReferralStats] = useState<ReferralInfo[]>([]);
+
+  useEffect(() => {
+    setAllReferralStats(getAllReferralStats());
+  }, [getAllReferralStats]);
+
   const pendingDepositRequests = depositRequests.filter(req => req.status === 'pending');
   const pendingWithdrawalRequests = withdrawalRequests.filter(req => req.status === 'pending');
 
@@ -68,6 +83,12 @@ export default function AdminPage() {
     router.push('/');
   };
 
+  const getTotalReferralEarnings = (stats: ReferralStats) => {
+      const earningsFromClicks = stats.clicks * REWARD_PER_CLICK;
+      const earningsFromSignups = stats.signups * REWARD_PER_SIGNUP;
+      return earningsFromClicks + earningsFromSignups;
+  }
+
   if (loading) {
     return <div className="flex h-screen items-center justify-center">Loading Admin Panel...</div>;
   }
@@ -90,7 +111,7 @@ export default function AdminPage() {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     required 
-                    placeholder="01792157184"
+                    placeholder="Enter your username"
                 />
               </div>
               <div className="space-y-2">
@@ -101,7 +122,7 @@ export default function AdminPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required 
-                    placeholder="Mdesa1111"
+                    placeholder="Enter your password"
                 />
               </div>
             </CardContent>
@@ -131,10 +152,11 @@ export default function AdminPage() {
       </div>
       
       <Tabs defaultValue="deposits" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="deposits">Deposit Requests</TabsTrigger>
           <TabsTrigger value="withdrawals">Withdrawal Requests</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="referrals">Referrals</TabsTrigger>
         </TabsList>
         <TabsContent value="deposits">
             <Card>
@@ -284,7 +306,56 @@ export default function AdminPage() {
                 </CardContent>
             </Card>
         </TabsContent>
+         <TabsContent value="referrals">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Referral Statistics</CardTitle>
+                    <CardDescription>
+                        Track user referral performance and earnings.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                {allReferralStats.length > 0 ? (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>User Identifier</TableHead>
+                                <TableHead className="text-center">Clicks</TableHead>
+                                <TableHead className="text-center">Signups</TableHead>
+                                <TableHead className="text-right">Total Earnings</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {allReferralStats.map((refInfo) => (
+                                <TableRow key={refInfo.identifier}>
+                                    <TableCell className="font-medium">{refInfo.identifier}</TableCell>
+                                    <TableCell className="text-center flex items-center justify-center gap-2">
+                                        <MousePointerClick className="h-4 w-4 text-muted-foreground"/>
+                                        {refInfo.stats.clicks}
+                                    </TableCell>
+                                    <TableCell className="text-center flex items-center justify-center gap-2">
+                                        <Users className="h-4 w-4 text-muted-foreground"/>
+                                        {refInfo.stats.signups}
+                                    </TableCell>
+                                    <TableCell className="text-right font-medium flex items-center justify-end gap-2">
+                                        <Award className="h-4 w-4 text-green-500"/>
+                                        {formatCurrency(getTotalReferralEarnings(refInfo.stats))}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <div className="text-center py-20 text-muted-foreground">
+                        <p>No referral data available yet.</p>
+                    </div>
+                )}
+                </CardContent>
+            </Card>
+        </TabsContent>
       </Tabs>
     </div>
   );
 }
+
+    

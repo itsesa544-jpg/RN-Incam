@@ -14,7 +14,7 @@ interface AllUsersInfo {
     realBalance: number;
 }
 
-interface ReferralStats {
+export interface ReferralStats {
   clicks: number;
   signups: number;
 }
@@ -105,6 +105,7 @@ interface AuthContextType {
   handleDepositRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
   addWithdrawalRequest: (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
   handleWithdrawalRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
+  getAllReferralStats: () => { identifier: string; stats: ReferralStats }[];
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -238,6 +239,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAllUsers(usersData);
   }, []);
 
+  const getAllReferralStats = useCallback(() => {
+    const allIdentifiers: {id: string, identifier: string}[] = JSON.parse(localStorage.getItem(ALL_USERS_IDENTIFIERS_KEY) || "[]");
+    return allIdentifiers.map(userInfo => {
+        const userReferralKey = `${REFERRAL_STATS_STORAGE_KEY}_${userInfo.identifier}`;
+        const stats: ReferralStats = JSON.parse(localStorage.getItem(userReferralKey) || '{"clicks": 0, "signups": 0}');
+        return { identifier: userInfo.identifier, stats };
+    });
+  }, []);
+
   useEffect(() => {
     try {
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
@@ -326,16 +336,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = (userData: User) => {
-    const newUserId = generateUserId();
-    const initialRealBalance = 0;
-    const initialDemoBalance = 10000;
-    const initialAssets = generateInitialAssets();
-    const initialStats = { clicks: 0, signups: 0 };
+    let currentUserId = "";
+    let isNewUser = false;
+    
+    let allIdentifiers: {id: string, identifier: string}[] = JSON.parse(localStorage.getItem(ALL_USERS_IDENTIFIERS_KEY) || "[]");
+    const existingUser = allIdentifiers.find(u => u.identifier === userData.identifier);
 
-    const allIdentifiers: {id: string, identifier: string}[] = JSON.parse(localStorage.getItem(ALL_USERS_IDENTIFIERS_KEY) || "[]");
-    if (!allIdentifiers.some(u => u.identifier === userData.identifier)) {
-        allIdentifiers.push({ id: newUserId, identifier: userData.identifier });
+    if (!existingUser) {
+        currentUserId = generateUserId();
+        isNewUser = true;
+        allIdentifiers.push({ id: currentUserId, identifier: userData.identifier });
         localStorage.setItem(ALL_USERS_IDENTIFIERS_KEY, JSON.stringify(allIdentifiers));
+    } else {
+        currentUserId = existingUser.id;
     }
     
     const userRealBalanceKey = `${REAL_BALANCE_KEY}_${userData.identifier}`;
@@ -346,34 +359,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userReferralKey = `${REFERRAL_STATS_STORAGE_KEY}_${userData.identifier}`;
 
     setUser(userData);
-    setUserId(newUserId);
-    setAvatarUrl(null);
-    setReferralStats(initialStats);
-    setAssets(initialAssets);
-    
-    setRealBalance(initialRealBalance);
-    setRealInvestments([]);
-    setDemoBalance(initialDemoBalance);
-    setDemoInvestments([]);
-    setAccountMode('real');
-    
-    // Per-user data
+    setUserId(currentUserId);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
-    localStorage.setItem(USER_ID_STORAGE_KEY, newUserId);
-    localStorage.removeItem(userAvatarKey);
-    localStorage.setItem(userReferralKey, JSON.stringify(initialStats));
-    localStorage.setItem(ACCOUNT_MODE_KEY, 'real');
-    localStorage.setItem(userRealBalanceKey, String(initialRealBalance));
-    localStorage.setItem(userRealInvestmentsKey, JSON.stringify([]));
-    localStorage.setItem(userDemoBalanceKey, String(initialDemoBalance));
-    localStorage.setItem(userDemoInvestmentsKey, JSON.stringify([]));
+    localStorage.setItem(USER_ID_STORAGE_KEY, currentUserId);
     
-    // Global data
-    localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
-    localStorage.setItem(DEPOSIT_REQUESTS_KEY, JSON.stringify([])); 
-    setDepositRequests([]);
-    localStorage.setItem(WITHDRAWAL_REQUESTS_KEY, JSON.stringify([]));
-    setWithdrawalRequests([]);
+    if (isNewUser) {
+        setRealBalance(0);
+        setRealInvestments([]);
+        setDemoBalance(10000);
+        setDemoInvestments([]);
+        setAvatarUrl(null);
+        setReferralStats({ clicks: 0, signups: 0 });
+
+        localStorage.setItem(userRealBalanceKey, "0");
+        localStorage.setItem(userRealInvestmentsKey, JSON.stringify([]));
+        localStorage.setItem(userDemoBalanceKey, "10000");
+        localStorage.setItem(userDemoInvestmentsKey, JSON.stringify([]));
+        localStorage.removeItem(userAvatarKey);
+        localStorage.setItem(userReferralKey, JSON.stringify({ clicks: 0, signups: 0 }));
+    } else {
+        setRealBalance(parseFloat(localStorage.getItem(userRealBalanceKey) || "0"));
+        setRealInvestments(JSON.parse(localStorage.getItem(userRealInvestmentsKey) || "[]"));
+        setDemoBalance(parseFloat(localStorage.getItem(userDemoBalanceKey) || "10000"));
+        setDemoInvestments(JSON.parse(localStorage.getItem(userDemoInvestmentsKey) || "[]"));
+        setAvatarUrl(localStorage.getItem(userAvatarKey));
+        setReferralStats(JSON.parse(localStorage.getItem(userReferralKey) || '{"clicks": 0, "signups": 0}'));
+    }
+
+    setAccountMode('real');
+    localStorage.setItem(ACCOUNT_MODE_KEY, 'real');
+
+    // Load global data that might be empty on first ever login
+    const storedAssets = localStorage.getItem(ASSETS_STORAGE_KEY);
+    if (!storedAssets || storedAssets === "[]") {
+        const initialAssets = generateInitialAssets();
+        setAssets(initialAssets);
+        localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
+    } else {
+        setAssets(JSON.parse(storedAssets));
+    }
+    setDepositRequests(JSON.parse(localStorage.getItem(DEPOSIT_REQUESTS_KEY) || "[]"));
+    setWithdrawalRequests(JSON.parse(localStorage.getItem(WITHDRAWAL_REQUESTS_KEY) || "[]"));
     loadAllUsersData();
   };
 
@@ -626,6 +652,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     handleDepositRequest,
     addWithdrawalRequest,
     handleWithdrawalRequest,
+    getAllReferralStats,
   };
 
   return (
@@ -642,3 +669,5 @@ export function useAuth() {
   }
   return context;
 }
+
+    

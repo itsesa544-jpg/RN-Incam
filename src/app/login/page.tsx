@@ -60,7 +60,7 @@ export default function LoginPage() {
               <Input
                 id="identifier"
                 type="text"
-                placeholder="m@example.com / 01..."
+                placeholder="Enter your email or phone"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -71,7 +71,8 @@ export default function LoginPage() {
               <Input 
                 id="password" 
                 type="password" 
-                required 
+                required
+                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -93,3 +94,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    

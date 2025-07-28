@@ -85,7 +85,7 @@ export default function SignupPage() {
               <Input
                 id="identifier"
                 type="text"
-                placeholder="m@example.com / 01..."
+                placeholder="Enter your email or phone"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -96,7 +96,8 @@ export default function SignupPage() {
               <Input 
                 id="password" 
                 type="password" 
-                required 
+                required
+                placeholder="Create a password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -118,3 +119,5 @@ export default function SignupPage() {
     </div>
   );
 }
+
+    
