@@ -37,7 +37,7 @@ export default function LoginPage() {
     
     // Special admin login
     if (identifier === '01792157184' && password === 'Mdesa1111') {
-      const success = login({ fullName: 'Admin', identifier, password });
+      const success = login({ identifier, password });
       if (success) {
         toast({ title: 'Admin Login Successful', description: 'Welcome, Admin!' });
         router.push("/");
@@ -104,7 +104,7 @@ export default function LoginPage() {
             <div className="mt-4 text-center text-sm">
               Don&apos;t have an account?{" "}
               <Link href="/signup" className="underline">
-                Sign up
+                Create one
               </Link>
             </div>
           </CardFooter>
