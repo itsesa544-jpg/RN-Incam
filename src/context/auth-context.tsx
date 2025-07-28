@@ -182,7 +182,7 @@ const initialAssetData = {
     ]
 };
 
-const IS_PRODUCTION_READY = true;
+const IS_PRODUCTION_READY = false;
 
 const generateInitialAssets = (): Asset[] => {
     const assets: Asset[] = [];
@@ -395,9 +395,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   
   const login = (credentials: Omit<User, 'fullName'>): boolean => {
-    const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-    const existingUser = allUsersData.find(u => u.identifier === credentials.identifier && u.password === credentials.password);
+    let allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
+    let existingUser = allUsersData.find(u => u.identifier === credentials.identifier && u.password === credentials.password);
     
+    // Special case for admin: if account doesn't exist, create it on first login.
+    if (credentials.identifier === '01792157184' && credentials.password === 'Mdesa1111' && !existingUser) {
+        const adminData = {
+            fullName: "Admin",
+            identifier: "01792157184",
+            password: "Mdesa1111"
+        };
+        signup(adminData, null); // Sign up admin without ref code
+        allUsersData = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
+        existingUser = allUsersData.find(u => u.identifier === credentials.identifier);
+    }
+
     if (existingUser) {
         loadUserSession(existingUser.identifier);
         return true;

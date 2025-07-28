@@ -35,20 +35,14 @@ export default function LoginPage() {
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Special admin login
-    if (identifier === '01792157184' && password === 'Mdesa1111') {
-      const success = login({ identifier, password });
-      if (success) {
-        toast({ title: 'Admin Login Successful', description: 'Welcome, Admin!' });
-        router.push("/");
-      }
-      return;
-    }
-
     const success = login({ identifier, password });
 
     if (success) {
-      toast({ title: 'Login Successful', description: 'Welcome back!' });
+      if (identifier === '01792157184' && password === 'Mdesa1111') {
+        toast({ title: 'Admin Login Successful', description: 'Welcome, Admin!' });
+      } else {
+        toast({ title: 'Login Successful', description: 'Welcome back!' });
+      }
       router.push("/");
     } else {
       toast({
@@ -104,7 +98,7 @@ export default function LoginPage() {
             <div className="mt-4 text-center text-sm">
               Don&apos;t have an account?{" "}
               <Link href="/signup" className="underline">
-                Create one
+                Sign up
               </Link>
             </div>
           </CardFooter>
