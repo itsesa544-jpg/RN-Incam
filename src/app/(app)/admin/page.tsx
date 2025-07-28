@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useAuth, ReferralStats } from '@/context/auth-context';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Check, X, ArrowLeft, Award, MousePointerClick, Users, Banknote, LandPlot } from 'lucide-react';
+import { Check, X, ArrowLeft, Award, MousePointerClick, Users, Banknote, LandPlot, Copy } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
 
@@ -73,6 +73,15 @@ export default function AdminPage() {
       setIsAuthenticated(true);
     }
   }, []);
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      toast({
+        title: "Copied to clipboard!",
+        description: `The account number has been copied.`,
+      });
+    });
+  };
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,7 +267,14 @@ export default function AdminPage() {
                                             {req.method}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="font-mono">{req.accountNumber}</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-1">
+                                            <span className="font-mono">{req.accountNumber}</span>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyToClipboard(req.accountNumber)}>
+                                                <Copy className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
                                     <TableCell>{new Date(req.date).toLocaleString()}</TableCell>
                                     <TableCell className="text-right space-x-2">
                                         <Button variant="ghost" size="icon" className="bg-green-500/10 hover:bg-green-500/20" onClick={() => handleWithdrawalRequest(req.id, 'approved')}>
