@@ -9,7 +9,7 @@ const REWARD_PER_CLICK = 1;
 const REWARD_PER_SIGNUP = 5;
 
 export default function ReferralHistoryPage() {
-  const { referralStats } = useAuth();
+  const { referralStats, formatCurrency } = useAuth();
   
   const earningsFromClicks = referralStats.clicks * REWARD_PER_CLICK;
   const earningsFromSignups = referralStats.signups * REWARD_PER_SIGNUP;
@@ -52,9 +52,9 @@ export default function ReferralHistoryPage() {
                 <Award className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">৳{totalEarnings.toFixed(2)}</div>
+                <div className="text-2xl font-bold">{formatCurrency(totalEarnings)}</div>
                 <p className="text-xs text-muted-foreground">
-                    ৳{earningsFromClicks.toFixed(2)} from clicks + ৳{earningsFromSignups.toFixed(2)} from signups
+                    {formatCurrency(earningsFromClicks)} from clicks + {formatCurrency(earningsFromSignups)} from signups
                 </p>
             </CardContent>
         </Card>
@@ -68,8 +68,8 @@ export default function ReferralHistoryPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-            <p>✅ <span className="font-semibold">৳{REWARD_PER_CLICK.toFixed(2)}</span> for every click on your referral link.</p>
-            <p>✅ <span className="font-semibold">৳{REWARD_PER_SIGNUP.toFixed(2)}</span> for every user who signs up using your link.</p>
+            <p>✅ <span className="font-semibold">{formatCurrency(REWARD_PER_CLICK, 'BDT')}</span> for every click on your referral link.</p>
+            <p>✅ <span className="font-semibold">{formatCurrency(REWARD_PER_SIGNUP, 'BDT')}</span> for every user who signs up using your link.</p>
             <p className="text-sm text-muted-foreground pt-2">Rewards are added to your main balance automatically. Keep sharing!</p>
         </CardContent>
       </Card>

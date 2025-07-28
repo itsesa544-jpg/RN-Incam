@@ -8,11 +8,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ArrowUp, DollarSign } from "lucide-react";
 
 export default function EarningsPage() {
-  const { investments, dailyProfit, totalInvested } = useAuth();
+  const { investments, dailyProfit, totalInvested, formatCurrency } = useAuth();
 
   const getEarningForInvestment = (investment: Investment) => {
-    // This is a simplified calculation. In a real app, this would be more complex.
-    // Assuming a fixed 10% daily return for demo purposes.
     const dailyReturnRate = 0.10;
     return investment.amount * dailyReturnRate;
   };
@@ -28,10 +26,10 @@ export default function EarningsPage() {
         </CardHeader>
         <CardContent>
             <div className="text-2xl font-bold text-green-500">
-                + ৳{dailyProfit.toFixed(2)}
+                + {formatCurrency(dailyProfit)}
             </div>
             <p className="text-xs text-muted-foreground">
-                Based on your total investment of ৳{totalInvested.toFixed(2)}
+                Based on your total investment of {formatCurrency(totalInvested)}
             </p>
         </CardContent>
       </Card>
@@ -57,10 +55,10 @@ export default function EarningsPage() {
                 {investments.map((investment) => (
                   <TableRow key={investment.assetId}>
                     <TableCell className="font-medium">{investment.assetName}</TableCell>
-                    <TableCell>৳{investment.amount.toFixed(2)}</TableCell>
+                    <TableCell>{formatCurrency(investment.amount)}</TableCell>
                     <TableCell className="text-right font-mono flex items-center justify-end gap-1 text-green-500">
                         <ArrowUp size={14} />
-                        ৳{getEarningForInvestment(investment).toFixed(2)}
+                        {formatCurrency(getEarningForInvestment(investment))}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 type Category = "Currencies" | "Crypto" | "Commodities" | "Stocks"
 
 export default function SharesPage() {
-    const { assets, toggleFavorite } = useAuth();
+    const { assets, toggleFavorite, formatCurrency } = useAuth();
     const router = useRouter();
     const [searchTerm, setSearchTerm] = useState('');
     const [activeTab, setActiveTab] = useState<Category>('Stocks');
@@ -58,7 +58,7 @@ export default function SharesPage() {
                         </div>
                     </div>
                     <div className="text-right flex-shrink-0" onClick={() => router.push(`/shares/${asset.id}`)}>
-                        <p className="font-mono font-semibold">৳{asset.price.toFixed(2)}</p>
+                        <p className="font-mono font-semibold">{formatCurrency(asset.price)}</p>
                          <div className={`text-xs font-mono flex items-center justify-end gap-1 ${asset.change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                             {asset.change >= 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
                             {Math.abs(asset.change).toFixed(2)}%

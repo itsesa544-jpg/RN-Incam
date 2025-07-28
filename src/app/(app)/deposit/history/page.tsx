@@ -24,7 +24,7 @@ const statusColor: { [key: string]: string } = {
 
 export default function DepositHistoryPage() {
     const router = useRouter();
-    const { depositRequests } = useAuth();
+    const { depositRequests, formatCurrency } = useAuth();
 
   return (
     <div className="flex flex-col gap-8">
@@ -57,7 +57,7 @@ export default function DepositHistoryPage() {
                 <TableBody>
                 {depositRequests.map((deposit) => (
                     <TableRow key={deposit.id}>
-                    <TableCell className="font-medium">৳{deposit.amount.toFixed(2)}</TableCell>
+                    <TableCell className="font-medium">{formatCurrency(deposit.amount)}</TableCell>
                     <TableCell>{deposit.method}</TableCell>
                     <TableCell>{new Date(deposit.date).toLocaleDateString()}</TableCell>
                     <TableCell className="font-mono">{deposit.transactionId}</TableCell>

@@ -8,6 +8,12 @@ interface User {
   identifier: string;
 }
 
+interface AllUsersInfo {
+    id: string;
+    identifier: string;
+    realBalance: number;
+}
+
 interface ReferralStats {
   clicks: number;
   signups: number;
@@ -53,6 +59,18 @@ export interface WithdrawalRequest {
 
 
 type AccountMode = 'real' | 'demo';
+type CurrencyCode = 'BDT' | 'USD';
+
+interface Currency {
+    code: CurrencyCode;
+    symbol: '৳' | '$';
+    rate: number; // Conversion rate from BDT
+}
+
+const currencies: Record<CurrencyCode, Currency> = {
+    BDT: { code: 'BDT', symbol: '৳', rate: 1 },
+    USD: { code: 'USD', symbol: '$', rate: 1 / 117 },
+}
 
 interface AuthContextType {
   user: User | null;
@@ -70,6 +88,10 @@ interface AuthContextType {
   accountMode: AccountMode;
   depositRequests: DepositRequest[];
   withdrawalRequests: WithdrawalRequest[];
+  allUsers: AllUsersInfo[];
+  currency: Currency;
+  toggleCurrency: () => void;
+  formatCurrency: (amount: number, currencyCode?: CurrencyCode) => string;
   setAccountMode: (mode: AccountMode) => void;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
@@ -93,8 +115,10 @@ const AVATAR_STORAGE_KEY = "app_avatar_url";
 const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
 const ASSETS_STORAGE_KEY = "app_assets";
 const ACCOUNT_MODE_KEY = "app_account_mode";
+const CURRENCY_KEY = "app_currency";
 const DEPOSIT_REQUESTS_KEY = "app_deposit_requests_all_users";
 const WITHDRAWAL_REQUESTS_KEY = "app_withdrawal_requests_all_users";
+const ALL_USERS_IDENTIFIERS_KEY = "app_all_users_identifiers";
 
 const REAL_BALANCE_KEY = "app_real_balance";
 const REAL_INVESTMENTS_KEY = "app_real_investments";
@@ -194,6 +218,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
+  const [allUsers, setAllUsers] = useState<AllUsersInfo[]>([]);
+  const [currency, setCurrency] = useState<Currency>(currencies.BDT);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -202,9 +228,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
   const dailyProfit = totalInvested * 0.10;
 
+  const loadAllUsersData = useCallback(() => {
+    const allIdentifiers: {id: string, identifier: string}[] = JSON.parse(localStorage.getItem(ALL_USERS_IDENTIFIERS_KEY) || "[]");
+    const usersData = allIdentifiers.map(userInfo => {
+        const userRealBalanceKey = `${REAL_BALANCE_KEY}_${userInfo.identifier}`;
+        const realBalance = parseFloat(localStorage.getItem(userRealBalanceKey) || "0");
+        return { id: userInfo.id, identifier: userInfo.identifier, realBalance };
+    });
+    setAllUsers(usersData);
+  }, []);
+
   useEffect(() => {
     try {
       const storedUser = localStorage.getItem(USER_STORAGE_KEY);
+      const storedCurrencyCode = (localStorage.getItem(CURRENCY_KEY) as CurrencyCode | null) || 'BDT';
+      setCurrency(currencies[storedCurrencyCode]);
+
       if (storedUser) {
         const parsedUser = JSON.parse(storedUser);
         setUser(parsedUser);
@@ -232,6 +271,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAssets(JSON.parse(localStorage.getItem(ASSETS_STORAGE_KEY) || "[]"));
         setDepositRequests(JSON.parse(localStorage.getItem(DEPOSIT_REQUESTS_KEY) || "[]"));
         setWithdrawalRequests(JSON.parse(localStorage.getItem(WITHDRAWAL_REQUESTS_KEY) || "[]"));
+        loadAllUsersData();
         
       } else {
          const initialAssets = generateInitialAssets();
@@ -242,7 +282,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error("Failed to parse data from localStorage", error);
     }
     setLoading(false);
-  }, []);
+  }, [loadAllUsersData]);
 
   useEffect(() => {
     marketIntervalRef.current = setInterval(() => {
@@ -270,6 +310,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccountModeState(mode);
     localStorage.setItem(ACCOUNT_MODE_KEY, mode);
   };
+  
+  const toggleCurrency = () => {
+      setCurrency(prev => {
+          const newCurrencyCode = prev.code === 'BDT' ? 'USD' : 'BDT';
+          localStorage.setItem(CURRENCY_KEY, newCurrencyCode);
+          return currencies[newCurrencyCode];
+      });
+  };
+
+  const formatCurrency = (amount: number, currencyCode?: CurrencyCode) => {
+      const targetCurrency = currencyCode ? currencies[currencyCode] : currency;
+      const convertedAmount = amount * targetCurrency.rate;
+      return `${targetCurrency.symbol}${convertedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
 
   const login = (userData: User) => {
     const newUserId = generateUserId();
@@ -277,6 +331,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initialDemoBalance = 10000;
     const initialAssets = generateInitialAssets();
     const initialStats = { clicks: 0, signups: 0 };
+
+    const allIdentifiers: {id: string, identifier: string}[] = JSON.parse(localStorage.getItem(ALL_USERS_IDENTIFIERS_KEY) || "[]");
+    if (!allIdentifiers.some(u => u.identifier === userData.identifier)) {
+        allIdentifiers.push({ id: newUserId, identifier: userData.identifier });
+        localStorage.setItem(ALL_USERS_IDENTIFIERS_KEY, JSON.stringify(allIdentifiers));
+    }
     
     const userRealBalanceKey = `${REAL_BALANCE_KEY}_${userData.identifier}`;
     const userRealInvestmentsKey = `${REAL_INVESTMENTS_KEY}_${userData.identifier}`;
@@ -314,6 +374,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setDepositRequests([]);
     localStorage.setItem(WITHDRAWAL_REQUESTS_KEY, JSON.stringify([]));
     setWithdrawalRequests([]);
+    loadAllUsersData();
   };
 
   const logout = () => {
@@ -326,7 +387,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setDemoBalance(10000);
     setDemoInvestments([]);
     
-    // Only remove general keys, user-specific data can remain
     localStorage.removeItem(USER_STORAGE_KEY);
     localStorage.removeItem(USER_ID_STORAGE_KEY);
     localStorage.removeItem(ACCOUNT_MODE_KEY);
@@ -338,7 +398,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const balanceKey = mode === 'real' ? `${REAL_BALANCE_KEY}_${identifier}` : `${DEMO_BALANCE_KEY}_${identifier}`;
     
-    // If updating current user, update state as well
     if (identifier === user?.identifier) {
         const setBalance = mode === 'real' ? setRealBalance : setDemoBalance;
         setBalance(prev => {
@@ -346,11 +405,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem(balanceKey, String(newBalance));
             return newBalance;
         });
-    } else { // If updating another user (e.g. from admin panel), just update localStorage
+    } else { 
         const currentBalance = parseFloat(localStorage.getItem(balanceKey) || (mode === 'demo' ? "10000" : "0"));
         const newBalance = currentBalance + amount;
         localStorage.setItem(balanceKey, String(newBalance));
     }
+    loadAllUsersData();
   };
 
   const updateAvatar = (url: string) => {
@@ -389,7 +449,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return updated;
     });
 
-    toast({ title: "Investment Successful!", description: `You invested ৳${amount} in ${asset.name} (${accountMode} mode).` });
+    toast({ title: "Investment Successful!", description: `You invested ${formatCurrency(amount)} in ${asset.name} (${accountMode} mode).` });
   };
 
   const sellInvestment = (assetId: string) => {
@@ -418,7 +478,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return updated;
     });
 
-    toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName} and earned a profit of ৳${profit.toFixed(2)}.` });
+    toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName} and earned a profit of ${formatCurrency(profit)}.` });
   };
 
   const getAssetById = useCallback((id: string) => {
@@ -471,20 +531,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           updateBalance(requestToHandle.amount, 'real', requestToHandle.userIdentifier);
           toast({
               title: "Deposit Approved",
-              description: `৳${requestToHandle.amount} has been added to ${requestToHandle.userIdentifier}'s real balance.`
+              description: `${formatCurrency(requestToHandle.amount)} has been added to ${requestToHandle.userIdentifier}'s real balance.`
           });
       } else if (requestToHandle && newStatus === 'rejected') {
           toast({
               variant: "destructive",
               title: "Deposit Rejected",
-              description: `The deposit request for ৳${requestToHandle.amount} from ${requestToHandle.userIdentifier} has been rejected.`
+              description: `The deposit request for ${formatCurrency(requestToHandle.amount)} from ${requestToHandle.userIdentifier} has been rejected.`
           });
       }
   };
 
   const addWithdrawalRequest = (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
     if (!user) return;
-    // Hold the balance
     updateBalance(-request.amount, 'real');
 
     const newRequest: WithdrawalRequest = {
@@ -518,18 +577,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (requestToHandle) {
       if (newStatus === 'approved') {
-        // Balance was already deducted (held) when the request was made.
         toast({
           title: "Withdrawal Approved",
-          description: `The withdrawal of ৳${requestToHandle.amount} for ${requestToHandle.userIdentifier} has been approved.`
+          description: `The withdrawal of ${formatCurrency(requestToHandle.amount)} for ${requestToHandle.userIdentifier} has been approved.`
         });
       } else if (newStatus === 'rejected') {
-        // Return the held balance to the user.
         updateBalance(requestToHandle.amount, 'real', requestToHandle.userIdentifier);
         toast({
           variant: "destructive",
           title: "Withdrawal Rejected",
-          description: `The request for ৳${requestToHandle.amount} from ${requestToHandle.userIdentifier} was rejected. The amount has been returned to their balance.`
+          description: `The request for ${formatCurrency(requestToHandle.amount)} from ${requestToHandle.userIdentifier} was rejected. The amount has been returned to their balance.`
         });
       }
     }
@@ -552,6 +609,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accountMode,
     depositRequests,
     withdrawalRequests,
+    allUsers,
+    currency,
+    toggleCurrency,
+    formatCurrency,
     setAccountMode,
     getAssetById,
     toggleFavorite,

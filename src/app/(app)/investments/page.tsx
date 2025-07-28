@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/alert-dialog"
 
 export default function InvestmentsPage() {
-  const { investments, totalInvested, sellInvestment } = useAuth();
+  const { investments, totalInvested, sellInvestment, formatCurrency } = useAuth();
 
   return (
     <div className="flex flex-col gap-8">
@@ -34,7 +34,7 @@ export default function InvestmentsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              ৳{totalInvested.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {formatCurrency(totalInvested)}
             </div>
             <p className="text-xs text-muted-foreground">
               Across {investments.length} active asset(s)
@@ -64,7 +64,7 @@ export default function InvestmentsPage() {
                 {investments.map((investment) => (
                   <TableRow key={investment.assetId}>
                     <TableCell className="font-medium">{investment.assetName}</TableCell>
-                    <TableCell>৳{investment.amount.toFixed(2)}</TableCell>
+                    <TableCell>{formatCurrency(investment.amount)}</TableCell>
                     <TableCell>{new Date(investment.purchaseDate).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right">
                        <AlertDialog>
@@ -77,7 +77,7 @@ export default function InvestmentsPage() {
                             <AlertDialogHeader>
                               <AlertDialogTitle>Are you sure you want to sell?</AlertDialogTitle>
                               <AlertDialogDescription>
-                                This will sell your investment of ৳{investment.amount.toFixed(2)} in {investment.assetName}. This action cannot be undone.
+                                This will sell your investment of {formatCurrency(investment.amount)} in {investment.assetName}. This action cannot be undone.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>

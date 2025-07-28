@@ -20,7 +20,7 @@ import { useRouter } from "next/navigation";
 
 export default function ShareDetailPage({ params }: { params: { id: string } }) {
   const { id: assetId } = React.use(params);
-  const { balance, getAssetById, addInvestment } = useAuth();
+  const { balance, getAssetById, addInvestment, formatCurrency, currency } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -54,15 +54,17 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
       toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid amount to invest." });
       return;
     }
-    if (amount > balance) {
+    const rawAmount = currency.code === 'USD' ? amount * 117 : amount; // Convert to BDT if needed for checks
+
+    if (rawAmount > balance) {
       toast({ variant: "destructive", title: "Insufficient Balance", description: `You cannot invest more than your current balance.` });
       return;
     }
-    if (amount < 100 || amount > 10000) {
-        toast({ variant: "destructive", title: "Investment Out of Range", description: `Please invest between ৳100 and ৳10,000.` });
+    if (rawAmount < 100 || rawAmount > 10000) {
+        toast({ variant: "destructive", title: "Investment Out of Range", description: `Please invest between ${formatCurrency(100)} and ${formatCurrency(10000)}.` });
         return;
     }
-    addInvestment(assetId, amount);
+    addInvestment(assetId, rawAmount);
     router.push("/investments");
   };
 
@@ -105,9 +107,9 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
                         </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                        <p className="text-2xl font-bold">৳{price.toFixed(2)}</p>
+                        <p className="text-2xl font-bold">{formatCurrency(price)}</p>
                         <p className={`text-sm font-semibold ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                           {change >= 0 ? '+' : ''}{((price * change) / 100).toFixed(2)} ({change.toFixed(2)}%)
+                           {change >= 0 ? '+' : ''}{formatCurrency((price * change) / 100)} ({change.toFixed(2)}%)
                         </p>
                     </div>
                 </div>
@@ -116,7 +118,7 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
                 <div className="bg-muted/50 p-6 rounded-lg">
                     <CardTitle className="text-lg mb-4">Make an Investment</CardTitle>
                     <div className="grid gap-2">
-                        <Label htmlFor="investmentAmount">Amount to Invest (৳)</Label>
+                        <Label htmlFor="investmentAmount">Amount to Invest ({currency.symbol})</Label>
                         <Input 
                             id="investmentAmount"
                             type="number"
@@ -126,10 +128,10 @@ export default function ShareDetailPage({ params }: { params: { id: string } }) 
                             className="text-lg h-12"
                         />
                          <p className="text-xs text-muted-foreground">
-                            Min: ৳100, Max: ৳10,000
+                            Min: {formatCurrency(100)}, Max: {formatCurrency(10000)}
                         </p>
                         <p className="text-sm text-muted-foreground mt-2">
-                            Your current balance is <span className="text-primary font-semibold">৳{balance.toFixed(2)}</span>
+                            Your current balance is <span className="text-primary font-semibold">{formatCurrency(balance)}</span>
                         </p>
                     </div>
                 </div>

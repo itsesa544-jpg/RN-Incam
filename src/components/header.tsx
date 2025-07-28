@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, LogOut, Sun, Moon } from "lucide-react";
+import { UserCircle, LogOut, Sun, Moon, Languages } from "lucide-react";
 import { SidebarTrigger, useSidebar } from "./ui/sidebar";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
@@ -33,7 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export function Header({ children }: { children?: React.ReactNode }) {
   const { isMobile } = useSidebar();
-  const { user, logout, avatarUrl } = useAuth();
+  const { user, logout, avatarUrl, toggleCurrency, currency } = useAuth();
   const router = useRouter();
   const [theme, setTheme] = useState("dark");
   const [adminLoginOpen, setAdminLoginOpen] = useState(false);
@@ -57,7 +57,6 @@ export function Header({ children }: { children?: React.ReactNode }) {
   };
   
   const handleIconClick = () => {
-    // This is the gatekeeper. We always open the login dialog.
     setAdminLoginOpen(true);
   }
 
@@ -75,18 +74,10 @@ export function Header({ children }: { children?: React.ReactNode }) {
   
   const handleDialogClose = (isOpen: boolean) => {
     if (!isOpen) {
-      // This condition triggers when the dialog is closed.
-      // We check if inputs were empty. If they were, the user likely wanted to change the theme.
-      // If they were not empty, they attempted a login, so we don't toggle the theme.
-      if (!username && !password) {
-          toggleTheme();
-      }
-      setAdminLoginOpen(false);
-      // Reset fields for the next time the dialog is opened.
-      setUsername('');
-      setPassword('');
+       setAdminLoginOpen(false);
+       setUsername('');
+       setPassword('');
     } else {
-      // This is when the dialog opens.
       setAdminLoginOpen(true);
     }
   }
@@ -109,10 +100,20 @@ export function Header({ children }: { children?: React.ReactNode }) {
         {!isMobile && <SidebarTrigger />}
         <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
           <div className="ml-auto flex items-center gap-4 md:gap-2 lg:gap-4">
-            <Button variant="outline" size="icon" onClick={handleIconClick}>
+            
+            <Button variant="outline" size="icon" onClick={toggleCurrency}>
+                <Languages className="h-[1.2rem] w-[1.2rem]" />
+                <span className="sr-only">Toggle Currency</span>
+            </Button>
+            
+            <Button variant="outline" size="icon" onClick={toggleTheme}>
               <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
               <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-              <span className="sr-only">Toggle Theme / Admin Login</span>
+              <span className="sr-only">Toggle Theme</span>
+            </Button>
+            
+             <Button variant="ghost" size="icon" onClick={handleIconClick} className="hidden">
+              <span className="sr-only">Admin Login</span>
             </Button>
 
             <DropdownMenu>
@@ -154,7 +155,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
           <DialogHeader>
             <DialogTitle>Admin Login</DialogTitle>
             <DialogDescription>
-              Enter credentials to access the dashboard. Or click outside to change the theme.
+              Enter credentials to access the dashboard.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAdminLogin}>
@@ -195,5 +196,3 @@ export function Header({ children }: { children?: React.ReactNode }) {
     </>
   );
 }
-
-    

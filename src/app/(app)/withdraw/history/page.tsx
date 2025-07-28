@@ -5,32 +5,27 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/context/auth-context";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-// Mock data for withdraw history
-const withdrawHistory = [
-  { id: 1, amount: 200, method: "bKash", date: "2024-07-30", status: "Approved" },
-  { id: 2, amount: 500, method: "Nagad", date: "2024-07-29", status: "Pending" },
-  { id: 3, amount: 100, method: "bKash", date: "2024-07-28", status: "Failed" },
-  { id: 4, amount: 1000, method: "bKash", date: "2024-07-27", status: "Approved" },
-];
 
 const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } = {
-  Approved: "default",
-  Pending: "secondary",
-  Failed: "destructive",
+  approved: "default",
+  pending: "secondary",
+  rejected: "destructive",
 };
 
 const statusColor: { [key: string]: string } = {
-    Approved: "bg-green-500",
-    Pending: "bg-orange-500",
-    Failed: "bg-red-500",
+    approved: "bg-green-500",
+    pending: "bg-orange-500",
+    rejected: "bg-red-500",
 }
 
 
 export default function WithdrawHistoryPage() {
     const router = useRouter();
+    const { withdrawalRequests, formatCurrency } = useAuth();
 
   return (
     <div className="flex flex-col gap-8">
@@ -49,31 +44,37 @@ export default function WithdrawHistoryPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Amount</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {withdrawHistory.map((withdraw) => (
-                <TableRow key={withdraw.id}>
-                  <TableCell className="font-medium">৳{withdraw.amount.toFixed(2)}</TableCell>
-                  <TableCell>{withdraw.method}</TableCell>
-                  <TableCell>{withdraw.date}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant[withdraw.status]} className="capitalize">
-                         <div className={`w-2 h-2 rounded-full mr-2 ${statusColor[withdraw.status]}`}></div>
-                        {withdraw.status}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+            {withdrawalRequests.length > 0 ? (
+                <Table>
+                    <TableHeader>
+                    <TableRow>
+                        <TableHead>Amount</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Status</TableHead>
+                    </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                    {withdrawalRequests.map((withdraw) => (
+                        <TableRow key={withdraw.id}>
+                        <TableCell className="font-medium">{formatCurrency(withdraw.amount)}</TableCell>
+                        <TableCell>{withdraw.method}</TableCell>
+                        <TableCell>{new Date(withdraw.date).toLocaleString()}</TableCell>
+                        <TableCell>
+                            <Badge variant={statusVariant[withdraw.status]} className="capitalize">
+                                <div className={`w-2 h-2 rounded-full mr-2 ${statusColor[withdraw.status]}`}></div>
+                                {withdraw.status}
+                            </Badge>
+                        </TableCell>
+                        </TableRow>
+                    ))}
+                    </TableBody>
+                </Table>
+            ) : (
+                <div className="text-center py-20 text-muted-foreground">
+                    <p>You have not made any withdrawal requests yet.</p>
+                </div>
+            )}
         </CardContent>
       </Card>
     </div>

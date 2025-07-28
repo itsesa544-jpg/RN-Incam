@@ -32,7 +32,15 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const { toast } = useToast();
   const router = useRouter();
-  const { depositRequests, handleDepositRequest, withdrawalRequests, handleWithdrawalRequest, loading } = useAuth();
+  const { 
+      depositRequests, 
+      handleDepositRequest, 
+      withdrawalRequests, 
+      handleWithdrawalRequest,
+      allUsers,
+      formatCurrency,
+      loading 
+  } = useAuth();
   
   const pendingDepositRequests = depositRequests.filter(req => req.status === 'pending');
   const pendingWithdrawalRequests = withdrawalRequests.filter(req => req.status === 'pending');
@@ -123,9 +131,10 @@ export default function AdminPage() {
       </div>
       
       <Tabs defaultValue="deposits" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="deposits">Deposit Requests</TabsTrigger>
           <TabsTrigger value="withdrawals">Withdrawal Requests</TabsTrigger>
+          <TabsTrigger value="users">Users</TabsTrigger>
         </TabsList>
         <TabsContent value="deposits">
             <Card>
@@ -154,7 +163,7 @@ export default function AdminPage() {
                                 <TableRow key={req.id}>
                                     <TableCell className="font-mono">{req.userId}</TableCell>
                                     <TableCell>{req.userIdentifier}</TableCell>
-                                    <TableCell className="font-medium">৳{req.amount.toFixed(2)}</TableCell>
+                                    <TableCell className="font-medium">{formatCurrency(req.amount)}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             {req.method === 'bKash' ? <BkashIcon /> : <NagadIcon />}
@@ -210,7 +219,7 @@ export default function AdminPage() {
                                 <TableRow key={req.id}>
                                     <TableCell className="font-mono">{req.userId}</TableCell>
                                     <TableCell>{req.userIdentifier}</TableCell>
-                                    <TableCell className="font-medium">৳{req.amount.toFixed(2)}</TableCell>
+                                    <TableCell className="font-medium">{formatCurrency(req.amount)}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             {req.method === 'bKash' ? <BkashIcon /> : <NagadIcon />}
@@ -234,6 +243,42 @@ export default function AdminPage() {
                 ) : (
                     <div className="text-center py-20 text-muted-foreground">
                         <p>No pending withdrawal requests.</p>
+                    </div>
+                )}
+                </CardContent>
+            </Card>
+        </TabsContent>
+        <TabsContent value="users">
+            <Card>
+                <CardHeader>
+                    <CardTitle>User Management</CardTitle>
+                    <CardDescription>
+                        View all registered users and their balances.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                {allUsers.length > 0 ? (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>User ID</TableHead>
+                                <TableHead>Identifier</TableHead>
+                                <TableHead className="text-right">Real Balance</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {allUsers.map((u) => (
+                                <TableRow key={u.id}>
+                                    <TableCell className="font-mono">{u.id}</TableCell>
+                                    <TableCell>{u.identifier}</TableCell>
+                                    <TableCell className="text-right font-medium">{formatCurrency(u.realBalance)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <div className="text-center py-20 text-muted-foreground">
+                        <p>No users have signed up yet.</p>
                     </div>
                 )}
                 </CardContent>

@@ -29,7 +29,7 @@ import { Terminal } from "lucide-react";
 
 
 export default function WithdrawPage() {
-  const { balance, accountMode, addWithdrawalRequest } = useAuth();
+  const { balance, accountMode, addWithdrawalRequest, formatCurrency } = useAuth();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -44,7 +44,7 @@ export default function WithdrawPage() {
       return;
     }
     if (withdrawAmount > balance) {
-      toast({ variant: "destructive", title: "Insufficient Balance", description: `You cannot withdraw more than your current balance of ৳${balance.toFixed(2)}.` });
+      toast({ variant: "destructive", title: "Insufficient Balance", description: `You cannot withdraw more than your current balance of ${formatCurrency(balance)}.` });
       return;
     }
     if (!method) {
@@ -66,7 +66,7 @@ export default function WithdrawPage() {
 
     toast({
       title: "Withdrawal Request Submitted",
-      description: `Your request to withdraw ৳${withdrawAmount.toFixed(2)} is pending approval.`,
+      description: `Your request to withdraw ${formatCurrency(withdrawAmount)} is pending approval.`,
     });
   };
   
@@ -109,7 +109,7 @@ export default function WithdrawPage() {
                 <CardContent className="space-y-4">
                     <div>
                         <p className="text-sm text-muted-foreground">Amount</p>
-                        <p className="font-bold text-lg text-destructive">- ৳{amount}</p>
+                        <p className="font-bold text-lg text-destructive">- {formatCurrency(parseFloat(amount))}</p>
                     </div>
                     <div>
                         <p className="text-sm text-muted-foreground">Withdrawal Method</p>
@@ -146,7 +146,7 @@ export default function WithdrawPage() {
        <Card className="w-full max-w-md">
             <CardHeader>
                 <CardDescription>Current Balance ({accountMode} account)</CardDescription>
-                <CardTitle className="text-4xl text-primary">৳{balance.toFixed(2)}</CardTitle>
+                <CardTitle className="text-4xl text-primary">{formatCurrency(balance)}</CardTitle>
             </CardHeader>
         </Card>
 
@@ -182,7 +182,7 @@ export default function WithdrawPage() {
             />
           </div>
            <div className="grid gap-2">
-            <Label htmlFor="amount">Amount (৳)</Label>
+            <Label htmlFor="amount">Amount</Label>
             <Input
               id="amount"
               type="number"

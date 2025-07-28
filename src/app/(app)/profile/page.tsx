@@ -23,7 +23,7 @@ const dailyTransactions = [
 ];
 
 export default function ProfilePage() {
-  const { user, balance, userId, avatarUrl, updateAvatar } = useAuth();
+  const { user, balance, userId, avatarUrl, updateAvatar, formatCurrency, currency } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -123,7 +123,7 @@ export default function ProfilePage() {
       <Card className="w-full max-w-md text-center">
         <CardHeader>
             <CardDescription>Current Balance</CardDescription>
-            <CardTitle className="text-4xl text-primary">৳{balance.toFixed(2)}</CardTitle>
+            <CardTitle className="text-4xl text-primary">{formatCurrency(balance)}</CardTitle>
         </CardHeader>
       </Card>
       
@@ -203,7 +203,7 @@ export default function ProfilePage() {
                   </TableCell>
                   <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${transaction.amount >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                     {transaction.amount >= 0 ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                    ৳{Math.abs(transaction.amount).toFixed(2)}
+                    {currency.symbol}{Math.abs(transaction.amount).toFixed(2)}
                   </TableCell>
                 </TableRow>
               ))}
