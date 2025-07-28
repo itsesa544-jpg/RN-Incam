@@ -14,13 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useRouter } from "next/navigation";
 
 
-const dailyTransactions = [
-  { type: "Income", description: "Referral Signup Bonus", amount: 5.00, date: "2024-07-30" },
-  { type: "Income", description: "Daily Earning", amount: 10.00, date: "2024-07-30" },
-  { type: "Expense", description: "Share Purchase: Company 3", amount: -52.50, date: "2024-07-30" },
-  { type: "Income", description: "Referral Click", amount: 1.00, date: "2024-07-29" },
-  { type: "Income", description: "Deposit via bKash", amount: 500.00, date: "2024-07-29" },
-];
+const dailyTransactions: any[] = [];
 
 export default function ProfilePage() {
   const { user, balance, userId, avatarUrl, updateAvatar, formatCurrency, currency } = useAuth();
@@ -187,28 +181,34 @@ export default function ProfilePage() {
           <CardDescription>Your recent income and expenses.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Description</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {dailyTransactions.map((transaction, index) => (
-                <TableRow key={index}>
-                  <TableCell>
-                    <div className="font-medium">{transaction.description}</div>
-                    <div className="text-xs text-muted-foreground">{transaction.date}</div>
-                  </TableCell>
-                  <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${transaction.amount >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    {transaction.amount >= 0 ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                    {currency.symbol}{Math.abs(transaction.amount).toFixed(2)}
-                  </TableCell>
+          {dailyTransactions.length > 0 ? (
+            <Table>
+                <TableHeader>
+                <TableRow>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                </TableHeader>
+                <TableBody>
+                {dailyTransactions.map((transaction, index) => (
+                    <TableRow key={index}>
+                    <TableCell>
+                        <div className="font-medium">{transaction.description}</div>
+                        <div className="text-xs text-muted-foreground">{transaction.date}</div>
+                    </TableCell>
+                    <TableCell className={`text-right font-mono flex items-center justify-end gap-1 ${transaction.amount >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                        {transaction.amount >= 0 ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                        {currency.symbol}{Math.abs(transaction.amount).toFixed(2)}
+                    </TableCell>
+                    </TableRow>
+                ))}
+                </TableBody>
+            </Table>
+            ) : (
+                <div className="text-center py-10 text-muted-foreground">
+                    <p>No transactions have been recorded yet.</p>
+                </div>
+            )}
         </CardContent>
       </Card>
       
