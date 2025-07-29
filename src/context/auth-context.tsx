@@ -183,7 +183,7 @@ const initialAssetData = {
     ]
 };
 
-const IS_PRODUCTION_READY = false;
+const IS_PRODUCTION_READY = true;
 
 const generateInitialAssets = (): Asset[] => {
     const assets: Asset[] = [];
@@ -219,6 +219,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [demoBalance, setDemoBalance] = useState<number>(10000);
   const [demoInvestments, setDemoInvestments] = useState<Investment[]>([]);
+  
+  const [dailyProfit, setDailyProfit] = useState<number>(0);
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
@@ -229,11 +231,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [currency, setCurrency] = useState<Currency>(currencies.BDT);
   
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const profitIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
 
   const balance = accountMode === 'real' ? realBalance : demoBalance;
   const investments = accountMode === 'real' ? realInvestments : demoInvestments;
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
-  const dailyProfit = totalInvested * 0.10;
   const totalInvestedWithProfit = totalInvested + dailyProfit;
 
   const getLocalStorageItem = (key: string) => {
@@ -285,6 +288,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
   }, [loadAllUsersData]);
+  
+  const calculateAndSetProfit = useCallback(() => {
+    const currentInvestments = accountMode === 'real' ? realInvestments : demoInvestments;
+    if (currentInvestments.length === 0) {
+      setDailyProfit(0);
+      return;
+    }
+    
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const totalProfit = currentInvestments.reduce((acc, investment) => {
+        const purchaseDate = new Date(investment.purchaseDate);
+        // Only calculate profit for investments made today
+        if (purchaseDate < startOfDay) {
+          // For investments from previous days, calculate full day profit
+          return acc + (investment.amount * 0.10);
+        }
+        
+        const minutesElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60);
+        const profitPerMinute = (investment.amount * 0.10) / (24 * 60);
+        return acc + (minutesElapsed * profitPerMinute);
+    }, 0);
+
+    setDailyProfit(totalProfit);
+  }, [accountMode, realInvestments, demoInvestments]);
 
   useEffect(() => {
     marketIntervalRef.current = setInterval(() => {
@@ -300,13 +329,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return newAssets;
         });
     }, 2000);
+    
+    profitIntervalRef.current = setInterval(calculateAndSetProfit, 1000); // Update profit every second
 
     return () => {
-        if (marketIntervalRef.current) {
-            clearInterval(marketIntervalRef.current);
-        }
+        if (marketIntervalRef.current) clearInterval(marketIntervalRef.current);
+        if (profitIntervalRef.current) clearInterval(profitIntervalRef.current);
     };
-  }, []);
+  }, [calculateAndSetProfit]);
 
   const setAccountMode = (mode: AccountMode) => {
     setAccountModeState(mode);
@@ -429,6 +459,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRealInvestments([]);
     setDemoBalance(10000);
     setDemoInvestments([]);
+    setDailyProfit(0);
     
     localStorage.removeItem(USER_STORAGE_KEY);
     // No need to remove other keys as they are user-specific
@@ -502,12 +533,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     
-    const sellTime = new Date();
-    const purchaseTime = new Date(investment.purchaseDate);
-    const durationHours = (sellTime.getTime() - purchaseTime.getTime()) / (1000 * 60 * 60);
-    const dailyRate = 0.10;
-    const hourlyRate = dailyRate / 24;
-    const profit = investment.amount * hourlyRate * durationHours;
+    const now = new Date();
+    const purchaseDate = new Date(investment.purchaseDate);
+    
+    const minutesElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60);
+    const profitPerMinute = (investment.amount * 0.10) / (24 * 60);
+    const profit = minutesElapsed * profitPerMinute;
     
     updateBalance(investment.amount + profit);
     
