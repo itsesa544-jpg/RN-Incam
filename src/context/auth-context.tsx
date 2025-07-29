@@ -86,6 +86,7 @@ interface AuthContextType {
   assets: Asset[];
   investments: Investment[]; 
   totalInvested: number;
+  totalInvestedWithProfit: number;
   dailyProfit: number;
   accountMode: AccountMode;
   depositRequests: DepositRequest[];
@@ -233,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const investments = accountMode === 'real' ? realInvestments : demoInvestments;
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
   const dailyProfit = totalInvested * 0.10;
+  const totalInvestedWithProfit = totalInvested + dailyProfit;
 
   const getLocalStorageItem = (key: string) => {
     if (typeof window === 'undefined') return null;
@@ -644,6 +646,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     assets,
     investments,
     totalInvested,
+    totalInvestedWithProfit,
     dailyProfit,
     accountMode,
     depositRequests,

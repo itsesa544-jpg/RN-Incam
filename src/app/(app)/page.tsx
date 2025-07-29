@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 
 export default function HomePage() {
-  const { balance, totalInvested, dailyProfit, investments, accountMode, setAccountMode, formatCurrency } = useAuth();
+  const { balance, totalInvestedWithProfit, dailyProfit, investments, accountMode, setAccountMode, formatCurrency } = useAuth();
   const [timeLeft, setTimeLeft] = useState("");
 
   useEffect(() => {
@@ -87,7 +87,7 @@ export default function HomePage() {
                     </CardHeader>
                     <CardContent>
                          <div className="text-2xl font-bold">
-                            {formatCurrency(totalInvested)}
+                            {formatCurrency(totalInvestedWithProfit)}
                         </div>
                         <p className="text-xs text-muted-foreground">Across {investments.length} asset(s)</p>
                     </CardContent>
