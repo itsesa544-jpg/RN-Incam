@@ -115,21 +115,15 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const USER_STORAGE_KEY = "app_user";
-const USER_ID_STORAGE_KEY = "app_user_id";
-const AVATAR_STORAGE_KEY = "app_avatar_url";
-const REFERRAL_STATS_STORAGE_KEY = "app_referral_stats";
+const ALL_USERS_DATA_KEY = "app_all_users_data";
+
+// User-specific keys will be prefixed with the user's identifier
+const USER_DATA_PREFIX = "app_user_data";
+
+// Global data keys
 const ASSETS_STORAGE_KEY = "app_assets";
-const ACCOUNT_MODE_KEY = "app_account_mode";
-const CURRENCY_KEY = "app_currency";
 const DEPOSIT_REQUESTS_KEY = "app_deposit_requests_all_users";
 const WITHDRAWAL_REQUESTS_KEY = "app_withdrawal_requests_all_users";
-const ALL_USERS_DATA_KEY = "app_all_users_data"; // New key to store all user data including passwords
-
-const REAL_BALANCE_KEY = "app_real_balance";
-const REAL_INVESTMENTS_KEY = "app_real_investments";
-
-const DEMO_BALANCE_KEY = "app_demo_balance";
-const DEMO_INVESTMENTS_KEY = "app_demo_investments";
 
 
 const initialAssetData = {
@@ -183,8 +177,6 @@ const initialAssetData = {
     ]
 };
 
-const IS_PRODUCTION_READY = true;
-
 const generateInitialAssets = (): Asset[] => {
     const assets: Asset[] = [];
     for (const category in initialAssetData) {
@@ -205,6 +197,7 @@ const generateInitialAssets = (): Asset[] => {
 const generateUserId = () => {
     return Math.floor(100000 + Math.random() * 900000).toString();
 };
+
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
@@ -241,7 +234,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const getLocalStorageItem = (key: string) => {
     if (typeof window === 'undefined') return null;
-    if (IS_PRODUCTION_READY && key === ALL_USERS_DATA_KEY) return null;
     return localStorage.getItem(key);
   };
   
@@ -253,7 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadAllUsersData = useCallback(() => {
     const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
     const usersInfo = allUsersData.map(userInfo => {
-        const userRealBalanceKey = `${REAL_BALANCE_KEY}_${userInfo.identifier}`;
+        const userRealBalanceKey = `${USER_DATA_PREFIX}_${userInfo.identifier}_realBalance`;
         const realBalance = parseFloat(getLocalStorageItem(userRealBalanceKey) || "0");
         return { id: userInfo.id, identifier: userInfo.identifier, realBalance };
     });
@@ -263,31 +255,77 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const getAllReferralStats = useCallback(() => {
     const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
     return allUsersData.map(userInfo => {
-        const userReferralKey = `${REFERRAL_STATS_STORAGE_KEY}_${userInfo.identifier}`;
+        const userReferralKey = `${USER_DATA_PREFIX}_${userInfo.identifier}_referralStats`;
         const stats: ReferralStats = JSON.parse(getLocalStorageItem(userReferralKey) || '{"clicks": 0, "signups": 0}');
         return { identifier: userInfo.identifier, stats };
     });
   }, []);
 
+  const loadUserSession = useCallback((identifier: string) => {
+    const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
+    const loggedInUser = allUsersData.find(u => u.identifier === identifier);
+    
+    if (!loggedInUser) {
+        logout();
+        return;
+    };
+    
+    setUser(loggedInUser);
+    setUserId(loggedInUser.id);
+    
+    // User-specific data keys
+    const accountModeKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_accountMode`;
+    const realBalanceKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_realBalance`;
+    const realInvestmentsKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_realInvestments`;
+    const demoBalanceKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_demoBalance`;
+    const demoInvestmentsKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_demoInvestments`;
+    const avatarKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_avatar`;
+    const referralKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_referralStats`;
+    const currencyKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_currency`;
+
+    const storedMode = getLocalStorageItem(accountModeKey) as AccountMode | null;
+    const storedCurrency = getLocalStorageItem(currencyKey) as CurrencyCode | null;
+
+    setAccountModeState(storedMode || 'real');
+    setCurrency(currencies[storedCurrency || 'BDT']);
+    setRealBalance(parseFloat(getLocalStorageItem(realBalanceKey) || "0"));
+    setRealInvestments(JSON.parse(getLocalStorageItem(realInvestmentsKey) || "[]"));
+    setDemoBalance(parseFloat(getLocalStorageItem(demoBalanceKey) || "10000"));
+    setDemoInvestments(JSON.parse(getLocalStorageItem(demoInvestmentsKey) || "[]"));
+    setAvatarUrl(getLocalStorageItem(avatarKey));
+    setReferralStats(JSON.parse(getLocalStorageItem(referralKey) || '{"clicks": 0, "signups": 0}'));
+    
+    // Set user in storage to persist session
+    setLocalStorageItem(USER_STORAGE_KEY, JSON.stringify(loggedInUser));
+
+    // Load global data
+    let storedAssets = getLocalStorageItem(ASSETS_STORAGE_KEY);
+    if (!storedAssets) {
+        const initialAssets = generateInitialAssets();
+        storedAssets = JSON.stringify(initialAssets);
+        setLocalStorageItem(ASSETS_STORAGE_KEY, storedAssets);
+    }
+    setAssets(JSON.parse(storedAssets));
+    setDepositRequests(JSON.parse(getLocalStorageItem(DEPOSIT_REQUESTS_KEY) || "[]"));
+    setWithdrawalRequests(JSON.parse(getLocalStorageItem(WITHDRAWAL_REQUESTS_KEY) || "[]"));
+    loadAllUsersData();
+    setLoading(false);
+  }, [loadAllUsersData]);
+  
   useEffect(() => {
     try {
       const storedUser = getLocalStorageItem(USER_STORAGE_KEY);
-      const storedCurrencyCode = (getLocalStorageItem(CURRENCY_KEY) as CurrencyCode | null) || 'BDT';
-      setCurrency(currencies[storedCurrencyCode]);
-
       if (storedUser) {
         const parsedUser = JSON.parse(storedUser);
-        loadUserSession(parsedUser.identifier)
+        loadUserSession(parsedUser.identifier);
       } else {
-         const initialAssets = generateInitialAssets();
-         setAssets(initialAssets);
-         setLocalStorageItem(ASSETS_STORAGE_KEY, JSON.stringify(initialAssets));
+        setLoading(false); // No user, stop loading
       }
     } catch (error) {
-      console.error("Failed to parse data from localStorage", error);
+      console.error("Failed to parse user data from localStorage", error);
+      setLoading(false);
     }
-    setLoading(false);
-  }, [loadAllUsersData]);
+  }, [loadUserSession]);
   
   const calculateAndSetProfit = useCallback(() => {
     const currentInvestments = accountMode === 'real' ? realInvestments : demoInvestments;
@@ -297,16 +335,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     
     const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
+    
     const totalProfit = currentInvestments.reduce((acc, investment) => {
         const purchaseDate = new Date(investment.purchaseDate);
-        // Only calculate profit for investments made today
-        if (purchaseDate < startOfDay) {
-          // For investments from previous days, calculate full day profit
-          return acc + (investment.amount * 0.10);
-        }
-        
         const minutesElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60);
         const profitPerMinute = (investment.amount * 0.10) / (24 * 60);
         return acc + (minutesElapsed * profitPerMinute);
@@ -341,14 +372,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setAccountMode = (mode: AccountMode) => {
     setAccountModeState(mode);
     if(user) {
-        setLocalStorageItem(`${ACCOUNT_MODE_KEY}_${user.identifier}`, mode);
+        setLocalStorageItem(`${USER_DATA_PREFIX}_${user.identifier}_accountMode`, mode);
     }
   };
   
   const toggleCurrency = () => {
       setCurrency(prev => {
           const newCurrencyCode = prev.code === 'BDT' ? 'USD' : 'BDT';
-          setLocalStorageItem(CURRENCY_KEY, newCurrencyCode);
+          if(user) {
+            setLocalStorageItem(`${USER_DATA_PREFIX}_${user.identifier}_currency`, newCurrencyCode);
+          }
           return currencies[newCurrencyCode];
       });
   };
@@ -359,40 +392,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return `${targetCurrency.symbol}${convertedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   
-  const loadUserSession = (identifier: string) => {
-    const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-    const loggedInUser = allUsersData.find(u => u.identifier === identifier);
-    if (!loggedInUser) return;
-    
-    setUser(loggedInUser);
-    setUserId(loggedInUser.id);
-    
-    const storedMode = getLocalStorageItem(`${ACCOUNT_MODE_KEY}_${loggedInUser.identifier}`) as AccountMode | null;
-    setAccountModeState(storedMode || 'real');
-    
-    const userRealBalanceKey = `${REAL_BALANCE_KEY}_${loggedInUser.identifier}`;
-    const userRealInvestmentsKey = `${REAL_INVESTMENTS_KEY}_${loggedInUser.identifier}`;
-    const userDemoBalanceKey = `${DEMO_BALANCE_KEY}_${loggedInUser.identifier}`;
-    const userDemoInvestmentsKey = `${DEMO_INVESTMENTS_KEY}_${loggedInUser.identifier}`;
-    const userAvatarKey = `${AVATAR_STORAGE_KEY}_${loggedInUser.identifier}`;
-    const userReferralKey = `${REFERRAL_STATS_STORAGE_KEY}_${loggedInUser.identifier}`;
-
-    setRealBalance(parseFloat(getLocalStorageItem(userRealBalanceKey) || "0"));
-    setRealInvestments(JSON.parse(getLocalStorageItem(userRealInvestmentsKey) || "[]"));
-    setDemoBalance(parseFloat(getLocalStorageItem(userDemoBalanceKey) || "10000"));
-    setDemoInvestments(JSON.parse(getLocalStorageItem(userDemoInvestmentsKey) || "[]"));
-    setAvatarUrl(getLocalStorageItem(userAvatarKey));
-    setReferralStats(JSON.parse(getLocalStorageItem(userReferralKey) || '{"clicks": 0, "signups": 0}'));
-    
-    setLocalStorageItem(USER_STORAGE_KEY, JSON.stringify(loggedInUser));
-
-    // Global data
-    setAssets(JSON.parse(getLocalStorageItem(ASSETS_STORAGE_KEY) || "[]"));
-    setDepositRequests(JSON.parse(getLocalStorageItem(DEPOSIT_REQUESTS_KEY) || "[]"));
-    setWithdrawalRequests(JSON.parse(getLocalStorageItem(WITHDRAWAL_REQUESTS_KEY) || "[]"));
-    loadAllUsersData();
-  }
-
   const signup = (userData: User, refCode: string | null): boolean => {
     let allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
     const existingUser = allUsersData.find(u => u.identifier === userData.identifier);
@@ -406,19 +405,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     allUsersData.push(newUser);
     setLocalStorageItem(ALL_USERS_DATA_KEY, JSON.stringify(allUsersData));
     
-    const userRealBalanceKey = `${REAL_BALANCE_KEY}_${userData.identifier}`;
-    const userRealInvestmentsKey = `${REAL_INVESTMENTS_KEY}_${userData.identifier}`;
-    const userDemoBalanceKey = `${DEMO_BALANCE_KEY}_${userData.identifier}`;
-    const userDemoInvestmentsKey = `${DEMO_INVESTMENTS_KEY}_${userData.identifier}`;
-    const userReferralKey = `${REFERRAL_STATS_STORAGE_KEY}_${userData.identifier}`;
-    const userAccountModeKey = `${ACCOUNT_MODE_KEY}_${userData.identifier}`;
+    // Initialize data for new user
+    const identifier = userData.identifier;
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_realBalance`, "0");
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_realInvestments`, JSON.stringify([]));
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_demoBalance`, "10000");
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_demoInvestments`, JSON.stringify([]));
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_referralStats`, JSON.stringify({ clicks: 0, signups: 0 }));
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_accountMode`, 'real');
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_currency`, 'BDT');
 
-    setLocalStorageItem(userRealBalanceKey, "0");
-    setLocalStorageItem(userRealInvestmentsKey, JSON.stringify([]));
-    setLocalStorageItem(userDemoBalanceKey, "10000");
-    setLocalStorageItem(userDemoInvestmentsKey, JSON.stringify([]));
-    setLocalStorageItem(userReferralKey, JSON.stringify({ clicks: 0, signups: 0 }));
-    setLocalStorageItem(userAccountModeKey, 'real');
 
     // Handle referral logic here if needed
 
@@ -460,16 +456,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setDemoBalance(10000);
     setDemoInvestments([]);
     setDailyProfit(0);
-    
     localStorage.removeItem(USER_STORAGE_KEY);
-    // No need to remove other keys as they are user-specific
   };
   
   const updateBalance = (amount: number, mode: AccountMode = accountMode, targetUserIdentifier?: string) => {
     const identifier = targetUserIdentifier || user?.identifier;
     if (!identifier) return;
 
-    const balanceKey = mode === 'real' ? `${REAL_BALANCE_KEY}_${identifier}` : `${DEMO_BALANCE_KEY}_${identifier}`;
+    const balanceKey = mode === 'real' ? `${USER_DATA_PREFIX}_${identifier}_realBalance` : `${USER_DATA_PREFIX}_${identifier}_demoBalance`;
     
     if (identifier === user?.identifier) {
         const setBalance = mode === 'real' ? setRealBalance : setDemoBalance;
@@ -489,7 +483,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateAvatar = (url: string) => {
     if (!user) return;
     setAvatarUrl(url);
-    setLocalStorageItem(`${AVATAR_STORAGE_KEY}_${user.identifier}`, url);
+    setLocalStorageItem(`${USER_DATA_PREFIX}_${user.identifier}_avatar`, url);
   };
 
   const addInvestment = (assetId: string, amount: number) => {
@@ -513,7 +507,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     updateBalance(-amount);
     
-    const investmentsKey = accountMode === 'real' ? `${REAL_INVESTMENTS_KEY}_${user.identifier}` : `${DEMO_INVESTMENTS_KEY}_${user.identifier}`;
+    const investmentsKey = accountMode === 'real' ? `${USER_DATA_PREFIX}_${user.identifier}_realInvestments` : `${USER_DATA_PREFIX}_${user.identifier}_demoInvestments`;
     const setInvestments = accountMode === 'real' ? setRealInvestments : setDemoInvestments;
 
     setInvestments(prev => {
@@ -542,7 +536,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     updateBalance(investment.amount + profit);
     
-    const investmentsKey = accountMode === 'real' ? `${REAL_INVESTMENTS_KEY}_${user.identifier}` : `${DEMO_INVESTMENTS_KEY}_${user.identifier}`;
+    const investmentsKey = accountMode === 'real' ? `${USER_DATA_PREFIX}_${user.identifier}_realInvestments` : `${USER_DATA_PREFIX}_${user.identifier}_demoInvestments`;
     const setInvestments = accountMode === 'real' ? setRealInvestments : setDemoInvestments;
 
     setInvestments(prev => {
