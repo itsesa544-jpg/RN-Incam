@@ -190,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Computed values from state
-  const isAdmin = user?.uid === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID;
+  const isAdmin = userData?.emailOrPhone === '01792157184';
   const accountMode = userData?.accountMode || 'real';
   const balance = accountMode === 'real' ? (userData?.realBalance || 0) : (userData?.demoBalance || 0);
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
@@ -274,13 +274,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let unsubDeposits = () => {}, unsubWithdrawals = () => {}, unsubUsers = () => {};
 
     if (isAdmin) {
-        const depositQuery = query(collection(db, "depositRequests"), where("status", "==", "pending"));
+        const depositQuery = query(collection(db, "depositRequests"));
         unsubDeposits = onSnapshot(depositQuery, (snapshot) => {
             const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DepositRequest));
             setDepositRequests(requests);
         });
 
-        const withdrawalQuery = query(collection(db, "withdrawalRequests"), where("status", "==", "pending"));
+        const withdrawalQuery = query(collection(db, "withdrawalRequests"));
         unsubWithdrawals = onSnapshot(withdrawalQuery, (snapshot) => {
             const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WithdrawalRequest));
             setWithdrawalRequests(requests);
@@ -416,16 +416,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         toast({ title: "Login Successful", description: "Welcome back!" });
     } catch (error: any) {
         console.error("Login error:", error);
-        if (error.code === 'auth/user-not-found' && credentials.email === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_IDENTIFIER && credentials.password === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_PASSWORD) {
-            try {
-                await signup({ fullName: 'Admin', email: credentials.email, password: credentials.password }, null);
-                await login(credentials);
-            } catch (signupError) {
-                 toast({ variant: "destructive", title: "Admin Creation Failed", description: "Could not create the admin account." });
-            }
-        } else {
-             toast({ variant: "destructive", title: "Login Failed", description: "Incorrect email/phone or password." });
-        }
+        toast({ variant: "destructive", title: "Login Failed", description: "Incorrect email/phone or password." });
         throw error;
     }
   };
@@ -533,7 +524,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const addDepositRequest = async (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
     if (!user || !userData) return;
-    const id = `dep_${new Date().getTime()}`;
+    const id = `dep_${new Date().getTime()}_${user.uid}`;
     const newRequest: DepositRequest = {
         id,
         userId: user.uid,
@@ -567,7 +558,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const addWithdrawalRequest = async (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
     if (!user || !userData) return;
-    const id = `wd_${new Date().getTime()}`;
+    const id = `wd_${new Date().getTime()}_${user.uid}`;
     const newRequest: WithdrawalRequest = {
       id,
       userId: user.uid,
@@ -659,5 +650,6 @@ export function useAuth() {
   }
   return context;
 }
+
 
     

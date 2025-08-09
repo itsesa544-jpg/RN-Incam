@@ -44,13 +44,9 @@ interface ReferralInfo {
 }
 
 export default function AdminPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
   const { toast } = useToast();
   const router = useRouter();
   const { 
-      user,
       depositRequests, 
       handleDepositRequest, 
       withdrawalRequests, 

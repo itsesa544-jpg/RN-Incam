@@ -63,11 +63,6 @@ export default function WithdrawPage() {
     });
 
     setIsPending(true);
-
-    toast({
-      title: "Withdrawal Request Submitted",
-      description: `Your request to withdraw ${formatCurrency(withdrawAmount)} is pending approval.`,
-    });
   };
   
   const handleNewWithdrawal = () => {
@@ -201,3 +196,5 @@ export default function WithdrawPage() {
     </div>
   );
 }
+
+    

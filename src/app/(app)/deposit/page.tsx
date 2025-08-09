@@ -89,10 +89,6 @@ export default function DepositPage() {
     });
     
     setStep("pending");
-     toast({
-        title: "Deposit Request Submitted",
-        description: "Your deposit is pending approval. This may take some time.",
-    });
   };
 
   const handleReset = () => {
@@ -263,3 +259,5 @@ export default function DepositPage() {
     </div>
   );
 }
+
+    

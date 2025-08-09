@@ -21,11 +21,9 @@ import { User } from "lucide-react";
 
 
 export function Header() {
-  const { user, userData, logout, avatarUrl, toggleCurrency } = useAuth();
+  const { user, userData, logout, avatarUrl, toggleCurrency, isAdmin } = useAuth();
   const router = useRouter();
   const [theme, setTheme] = useState("dark");
-
-  const isAdmin = user?.uid === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID;
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") || "dark";
