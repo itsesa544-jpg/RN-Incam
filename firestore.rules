@@ -1,0 +1,46 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if a user is an admin
+    function isAdmin() {
+      return request.auth.uid == "YOUR_ADMIN_UID_PLACEHOLDER";
+    }
+
+    // Users can only read/write their own data
+    match /users/{userId} {
+      allow read, update: if request.auth.uid == userId || isAdmin();
+      allow create: if request.auth.uid == userId;
+    }
+    
+    // Users can manage their own investments
+    match /users/{userId}/realInvestments/{investmentId} {
+        allow read, write, delete: if request.auth.uid == userId || isAdmin();
+    }
+
+    match /users/{userId}/demoInvestments/{investmentId} {
+        allow read, write, delete: if request.auth.uid == userId || isAdmin();
+    }
+
+    // Authenticated users can read global assets, only admin can write
+    match /globals/assets {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // Users can create requests, and read their own. Admin can read/update all.
+    match /depositRequests/{requestId} {
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow read: if request.auth.uid == resource.data.userId || isAdmin();
+      allow update: if isAdmin();
+    }
+
+    match /withdrawalRequests/{requestId} {
+       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+       allow read: if request.auth.uid == resource.data.userId || isAdmin();
+       allow update: if isAdmin();
+    }
+  }
+}
