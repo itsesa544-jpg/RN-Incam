@@ -9,7 +9,9 @@ import {
   signInWithEmailAndPassword, 
   signOut, 
   onAuthStateChanged,
-  User as AuthUser
+  User as AuthUser,
+  setPersistence,
+  browserLocalPersistence
 } from "firebase/auth";
 import { 
   doc, 
@@ -17,12 +19,13 @@ import {
   getDoc, 
   onSnapshot, 
   collection, 
-  query, 
-  where,
+  query,
   updateDoc,
   increment,
   writeBatch,
-  Timestamp
+  Timestamp,
+  collectionGroup,
+  where
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
@@ -108,6 +111,7 @@ interface AuthContextType {
   user: AuthUser | null;
   userData: UserData | null;
   loading: boolean;
+  isAdmin: boolean;
   balance: number;
   userId: string;
   avatarUrl: string | null;
@@ -186,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Computed values from state
+  const isAdmin = user?.uid === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID;
   const accountMode = userData?.accountMode || 'real';
   const balance = accountMode === 'real' ? (userData?.realBalance || 0) : (userData?.demoBalance || 0);
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
@@ -197,8 +202,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Initialize and listen for auth state changes
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (authUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       setUser(authUser);
+      if (authUser) {
+         await setPersistence(auth, browserLocalPersistence);
+      }
       if (!authUser) {
         setUserData(null);
         setLoading(false);
@@ -209,16 +217,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Fetch user data and subscribe to real-time updates when user is logged in
   useEffect(() => {
-    if (user?.uid) {
-      const userDocRef = doc(db, "users", user.uid);
-      const unsubscribe = onSnapshot(userDocRef, (doc) => {
-        if (doc.exists()) {
-          setUserData(doc.data() as UserData);
-        }
+    if (!user?.uid) {
         setLoading(false);
-      });
-      return () => unsubscribe();
-    }
+        return;
+    };
+    
+    setLoading(true);
+    const userDocRef = doc(db, "users", user.uid);
+    const unsubscribeUser = onSnapshot(userDocRef, (doc) => {
+      if (doc.exists()) {
+        setUserData(doc.data() as UserData);
+      }
+      setLoading(false); // Set loading to false after user data is fetched
+    }, (error) => {
+        console.error("Error fetching user data:", error);
+        setLoading(false);
+    });
+    return () => unsubscribeUser();
   }, [user]);
 
    // Subscribe to investments
@@ -244,7 +259,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Subscribe to global data (assets, requests, all users) for admin or general use
   useEffect(() => {
-    // Assets subscription
     const assetsDocRef = doc(db, "globals", "assets");
     const unsubAssets = onSnapshot(assetsDocRef, (doc) => {
       if (doc.exists()) {
@@ -257,54 +271,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     
     // Admin-only subscriptions
-    if (user?.uid === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID) {
-        // Deposit Requests
-        const depositQuery = query(collection(db, "depositRequests"));
-        const unsubDeposits = onSnapshot(depositQuery, (snapshot) => {
+    let unsubDeposits = () => {}, unsubWithdrawals = () => {}, unsubUsers = () => {};
+
+    if (isAdmin) {
+        const depositQuery = query(collection(db, "depositRequests"), where("status", "==", "pending"));
+        unsubDeposits = onSnapshot(depositQuery, (snapshot) => {
             const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DepositRequest));
             setDepositRequests(requests);
         });
 
-        // Withdrawal Requests
-        const withdrawalQuery = query(collection(db, "withdrawalRequests"));
-        const unsubWithdrawals = onSnapshot(withdrawalQuery, (snapshot) => {
+        const withdrawalQuery = query(collection(db, "withdrawalRequests"), where("status", "==", "pending"));
+        unsubWithdrawals = onSnapshot(withdrawalQuery, (snapshot) => {
             const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WithdrawalRequest));
             setWithdrawalRequests(requests);
         });
 
-        // All Users Data
         const usersQuery = query(collection(db, "users"));
-        const unsubUsers = onSnapshot(usersQuery, (snapshot) => {
+        unsubUsers = onSnapshot(usersQuery, (snapshot) => {
             const usersList = snapshot.docs.map(doc => {
                 const data = doc.data() as UserData;
-                return {
-                    id: doc.id,
-                    identifier: data.emailOrPhone,
-                    realBalance: data.realBalance
-                };
+                return { id: doc.id, identifier: data.emailOrPhone, realBalance: data.realBalance };
             });
             setAllUsers(usersList);
 
              const referralList = snapshot.docs.map(doc => {
                 const data = doc.data() as UserData;
-                return {
-                    identifier: data.emailOrPhone,
-                    stats: data.referralStats
-                };
-             });
+                return { identifier: data.emailOrPhone, stats: data.referralStats };
+             }).filter(ref => ref.stats.clicks > 0 || ref.stats.signups > 0);
              setAllReferralStats(referralList);
         });
-
-        return () => {
-            unsubDeposits();
-            unsubWithdrawals();
-            unsubUsers();
-            unsubAssets();
-        };
+    } else {
+        // Clear admin-specific data if user is not admin
+        setDepositRequests([]);
+        setWithdrawalRequests([]);
+        setAllUsers([]);
+        setAllReferralStats([]);
     }
 
-    return () => unsubAssets();
-  }, [user]);
+    return () => {
+        unsubAssets();
+        unsubDeposits();
+        unsubWithdrawals();
+        unsubUsers();
+    };
+  }, [isAdmin]);
 
   // Market simulation
   useEffect(() => {
@@ -375,13 +385,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
       await setDoc(doc(db, "users", newUser.uid), newUserDoc);
       
-      // Handle referral
       if (refCode) {
         const referrerDocRef = doc(db, "users", refCode);
-        await updateDoc(referrerDocRef, {
-            "referralStats.signups": increment(1),
-            realBalance: increment(5) // Reward per signup
-        });
+        const referrerDoc = await getDoc(referrerDocRef);
+        if (referrerDoc.exists()){
+             await updateDoc(referrerDocRef, {
+                "referralStats.signups": increment(1),
+                realBalance: increment(5) // Reward per signup
+            });
+        }
       }
 
       toast({ title: "Signup Successful!", description: "Welcome! Your account has been created." });
@@ -399,11 +411,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (credentials: { email: string; password: string }) => {
     const firebaseEmail = toFirebaseEmail(credentials.email);
     try {
+        await setPersistence(auth, browserLocalPersistence);
         await signInWithEmailAndPassword(auth, firebaseEmail, credentials.password);
         toast({ title: "Login Successful", description: "Welcome back!" });
     } catch (error: any) {
         console.error("Login error:", error);
-        toast({ variant: "destructive", title: "Login Failed", description: "Incorrect email/phone or password." });
+        if (error.code === 'auth/user-not-found' && credentials.email === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_IDENTIFIER && credentials.password === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_PASSWORD) {
+            try {
+                await signup({ fullName: 'Admin', email: credentials.email, password: credentials.password }, null);
+                await login(credentials);
+            } catch (signupError) {
+                 toast({ variant: "destructive", title: "Admin Creation Failed", description: "Could not create the admin account." });
+            }
+        } else {
+             toast({ variant: "destructive", title: "Login Failed", description: "Incorrect email/phone or password." });
+        }
         throw error;
     }
   };
@@ -416,7 +438,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast({ title: "Logged Out", description: "You have been successfully logged out." });
   };
   
-  // User data modification functions
   const updateUserDataField = async (fields: Partial<UserData>) => {
       if (!user?.uid) return;
       const userDocRef = doc(db, "users", user.uid);
@@ -504,12 +525,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const getAssetById = (id: string) => assets.find(asset => asset.id === id);
   const toggleFavorite = (id: string) => {
-    // This is a client-side only operation for now. Can be moved to Firestore if needed.
     const newAssets = assets.map(asset => asset.id === id ? { ...asset, favorite: !asset.favorite } : asset);
     setAssets(newAssets);
+    const assetsDocRef = doc(db, "globals", "assets");
+    setDoc(assetsDocRef, { list: newAssets }, { merge: true });
   };
   
-  // Admin and request functions
   const addDepositRequest = async (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
     if (!user || !userData) return;
     const id = `dep_${new Date().getTime()}`;
@@ -566,13 +587,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const requestData = requestDoc.data() as WithdrawalRequest;
     const userDocRef = doc(db, "users", requestData.userId);
+    const userSnap = await getDoc(userDocRef);
+    if(!userSnap.exists()) return;
+    const currentBalance = userSnap.data().realBalance;
+
 
     const batch = writeBatch(db);
     batch.update(requestDocRef, { status: newStatus });
     
-    // NOTE: In a real app, you'd only decrement the balance AFTER actually sending the money.
     if (newStatus === 'approved') {
-        batch.update(userDocRef, { realBalance: increment(-requestData.amount) });
+        if(currentBalance >= requestData.amount){
+             batch.update(userDocRef, { realBalance: increment(-requestData.amount) });
+        } else {
+            toast({variant: "destructive", title: "Action Failed", description: "User has insufficient balance for this withdrawal."});
+            batch.update(requestDocRef, { status: 'rejected' });
+        }
     }
 
     await batch.commit();
@@ -584,6 +613,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     userData,
     loading,
+    isAdmin,
     balance,
     userId,
     avatarUrl,

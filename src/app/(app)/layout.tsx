@@ -2,7 +2,7 @@
 "use client";
 
 import { useAuth } from "@/context/auth-context";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { Header } from "@/components/header";
 import { Icons } from "@/components/icons";
@@ -18,7 +18,6 @@ import {
 import { Toaster } from "@/components/ui/toaster";
 import Link from "next/link";
 import { Home, PlusCircle, TrendingUp, User } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const bottomNavItems = [
@@ -73,7 +72,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   // Prevents flicker of the app layout for non-logged-in users
-  if (!user && pathname !== '/login' && pathname !== '/signup') {
+  if (!user) {
     return null;
   }
   

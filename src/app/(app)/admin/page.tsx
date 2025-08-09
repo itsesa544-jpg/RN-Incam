@@ -59,16 +59,16 @@ export default function AdminPage() {
       formatCurrency,
       loading,
       allReferralStats,
-      logout
+      logout,
+      isAdmin
   } = useAuth();
 
   useEffect(() => {
-    // This check ensures only the admin can access this page.
-    if (!loading && user?.uid !== process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID) {
+    if (!loading && !isAdmin) {
       toast({ variant: 'destructive', title: 'Access Denied', description: 'You are not authorized to view this page.' });
       router.push('/');
     }
-  }, [user, loading, router, toast]);
+  }, [isAdmin, loading, router, toast]);
 
   const pendingDepositRequests = depositRequests.filter(req => req.status === 'pending');
   const pendingWithdrawalRequests = withdrawalRequests.filter(req => req.status === 'pending');
@@ -93,7 +93,7 @@ export default function AdminPage() {
       return earningsFromClicks + earningsFromSignups;
   }
 
-  if (loading || user?.uid !== process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID) {
+  if (loading || !isAdmin) {
     return <div className="flex h-screen items-center justify-center">Loading Admin Panel...</div>;
   }
 
