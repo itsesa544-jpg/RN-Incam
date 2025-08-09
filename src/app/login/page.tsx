@@ -24,7 +24,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const { user, login } = useAuth();
   const router = useRouter();
-  const { toast } = useToast();
 
   useEffect(() => {
     if (user) {
@@ -32,24 +31,14 @@ export default function LoginPage() {
     }
   }, [user, router]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    const success = login({ identifier, password });
-
-    if (success) {
-      if (identifier === '01792157184' && password === 'Mdesa1111') {
-        toast({ title: 'Admin Login Successful', description: 'Welcome, Admin!' });
-      } else {
-        toast({ title: 'Login Successful', description: 'Welcome back!' });
-      }
-      router.push("/");
-    } else {
-      toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: "Incorrect email/phone or password. Please try again.",
-      });
+    try {
+        await login({ email: identifier, password });
+        // The useEffect will handle the redirect
+    } catch (error) {
+        // Toast is handled within the login function
+        console.log("Login failed from component");
     }
   };
   
@@ -107,3 +96,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    

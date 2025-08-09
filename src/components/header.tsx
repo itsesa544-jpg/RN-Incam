@@ -10,38 +10,22 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, LogOut, Sun, Moon, Languages } from "lucide-react";
-import { SidebarTrigger, useSidebar } from "./ui/sidebar";
+import { UserCircle, LogOut, Sun, Moon, Languages, Shield } from "lucide-react";
+import { SidebarTrigger } from "./ui/sidebar";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { User } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from "@/components/ui/dialog";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { useToast } from "@/hooks/use-toast";
 
 
-export function Header({ children }: { children?: React.ReactNode }) {
-  const { isMobile } = useSidebar();
-  const { user, logout, avatarUrl, toggleCurrency } = useAuth();
+export function Header() {
+  const { user, userData, logout, avatarUrl, toggleCurrency } = useAuth();
   const router = useRouter();
   const [theme, setTheme] = useState("dark");
-  const [adminLoginOpen, setAdminLoginOpen] = useState(false);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const { toast } = useToast();
 
-  const isAdminUser = user?.identifier === '01792157184';
+  const isAdmin = user?.uid === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID;
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") || "dark";
@@ -57,49 +41,23 @@ export function Header({ children }: { children?: React.ReactNode }) {
     document.documentElement.className = newTheme;
     localStorage.setItem("theme", newTheme);
   };
-  
-  const handleIconClick = () => {
-    if (isAdminUser) {
-        setAdminLoginOpen(true);
-    } else {
-        toggleTheme();
-    }
-  }
-
-  const handleAdminLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (username === '01792157184' && password === 'Mdesa1111') {
-      sessionStorage.setItem('adminAuthenticated', 'true');
-      toast({ title: 'Login Successful', description: 'Redirecting to admin dashboard...' });
-      setAdminLoginOpen(false);
-      router.push('/admin');
-    } else {
-      toast({ variant: 'destructive', title: 'Login Failed', description: 'Incorrect username or password.' });
-    }
-  };
-  
-  const handleDialogClose = (isOpen: boolean) => {
-    if (!isOpen) {
-       setAdminLoginOpen(false);
-       setUsername('');
-       setPassword('');
-    }
-  }
 
   const handleLogout = () => {
     logout();
     router.push("/login");
   };
 
-   const getInitials = (identifier: string) => {
-    if (!identifier) return <User className="h-5 w-5" />;
-    return identifier.charAt(0).toUpperCase();
+   const getInitials = (fullName: string | undefined) => {
+    if (!fullName) return <User className="h-5 w-5" />;
+    return fullName.charAt(0).toUpperCase();
   };
 
   return (
     <>
       <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4 md:px-6">
-        {!isMobile && <SidebarTrigger />}
+        <div className="md:hidden">
+            <SidebarTrigger />
+        </div>
         <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
           <div className="ml-auto flex items-center gap-4 md:gap-2 lg:gap-4">
             
@@ -108,10 +66,19 @@ export function Header({ children }: { children?: React.ReactNode }) {
                 <span className="sr-only">Toggle Currency</span>
             </Button>
             
-            <Button variant="outline" size="icon" onClick={handleIconClick}>
+            {isAdmin && (
+               <Link href="/admin">
+                <Button variant="outline" size="icon">
+                    <Shield className="h-[1.2rem] w-[1.2rem]" />
+                    <span className="sr-only">Admin Panel</span>
+                </Button>
+               </Link>
+            )}
+
+            <Button variant="outline" size="icon" onClick={toggleTheme}>
               <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
               <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-              <span className="sr-only">Toggle Theme / Admin Login</span>
+              <span className="sr-only">Toggle Theme</span>
             </Button>
             
             <DropdownMenu>
@@ -120,7 +87,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
                   <Avatar className="h-8 w-8">
                       <AvatarImage src={avatarUrl ?? undefined} alt="User avatar" />
                       <AvatarFallback>
-                          {user ? getInitials(user.identifier) : <UserCircle />}
+                          {getInitials(userData?.fullName)}
                       </AvatarFallback>
                   </Avatar>
                   <span className="sr-only">Toggle user menu</span>
@@ -128,7 +95,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>
-                  {user ? user.fullName : "My Account"}
+                  {userData?.fullName || "My Account"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <Link href="/profile" passHref>
@@ -147,52 +114,8 @@ export function Header({ children }: { children?: React.ReactNode }) {
           </div>
         </div>
       </header>
-      
-      {isAdminUser && (
-        <Dialog open={adminLoginOpen} onOpenChange={handleDialogClose}>
-            <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-                <DialogTitle>Admin Login</DialogTitle>
-                <DialogDescription>
-                Enter credentials to access the dashboard.
-                </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleAdminLogin}>
-                <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="username-admin" className="text-right">
-                    Username
-                    </Label>
-                    <Input
-                    id="username-admin"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="col-span-3"
-                    placeholder="Admin username"
-                    autoComplete="username"
-                    />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="password-admin" className="text-right">
-                    Password
-                    </Label>
-                    <Input
-                    id="password-admin"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="col-span-3"
-                    autoComplete="current-password"
-                    />
-                </div>
-                </div>
-                <DialogFooter>
-                <Button type="submit">Login</Button>
-                </DialogFooter>
-            </form>
-            </DialogContent>
-        </Dialog>
-      )}
     </>
   );
 }
+
+    

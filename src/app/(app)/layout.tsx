@@ -35,12 +35,6 @@ function BottomNavBar() {
         if (href === '/shares') {
             return pathname.startsWith('/shares');
         }
-        const hashIndex = href.indexOf('/#');
-        if (hashIndex !== -1) {
-            const baseHref = href.substring(0, hashIndex);
-            const elementId = href.substring(hashIndex + 1);
-            return (pathname === baseHref || (baseHref === '/' && pathname === '/'))
-        }
         return pathname === href;
     };
 
@@ -62,6 +56,7 @@ function BottomNavBar() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !user) {
@@ -69,7 +64,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, router]);
   
-  if (loading || !user) {
+  if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <div className="text-lg font-semibold">Loading...</div>
@@ -77,6 +72,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Prevents flicker of the app layout for non-logged-in users
+  if (!user && pathname !== '/login' && pathname !== '/signup') {
+    return null;
+  }
+  
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon" variant="inset" className="hidden md:block">
@@ -100,3 +100,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
+
+    

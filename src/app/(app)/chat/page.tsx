@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { generateChatResponse } from '@/ai/flows/generate-admin-notice';
+import { generateAdminNotice } from '@/ai/flows/generate-admin-notice';
 import { useToast } from '@/hooks/use-toast';
 
 // Mock messages
@@ -24,7 +24,7 @@ const initialMessages = [
 
 export default function ChatPage() {
   const router = useRouter();
-  const { userId, user, avatarUrl } = useAuth();
+  const { user, userData, avatarUrl } = useAuth();
   const { toast } = useToast();
   const [messages, setMessages] = useState(initialMessages);
   const [newMessage, setNewMessage] = useState('');
@@ -48,11 +48,11 @@ export default function ChatPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newMessage.trim() === '' || isTyping) return;
+    if (newMessage.trim() === '' || !user || isTyping) return;
 
     const userMessage = {
       id: messages.length + 1,
-      sender: { id: 'currentUser', name: 'You' },
+      sender: { id: user.uid, name: userData?.fullName || 'You' },
       text: newMessage,
     };
 
@@ -61,11 +61,11 @@ export default function ChatPage() {
     setIsTyping(true);
 
     try {
-        const aiResponse = await generateChatResponse({ message: newMessage });
+        const aiResponse = await generateAdminNotice({ topic: newMessage });
         const adminMessage = {
             id: messages.length + 2,
             sender: { id: 'admin', name: 'Admin', isAi: true },
-            text: aiResponse.response,
+            text: aiResponse.notice,
         };
         setMessages(prev => [...prev, adminMessage]);
     } catch (error) {
@@ -90,7 +90,7 @@ export default function ChatPage() {
      e.preventDefault();
      // In a real app, this would search for a user and open a private chat.
      // For this mock, we'll just show an alert.
-     alert(`Searching for user ID: ${searchTerm}`);
+     toast({ title: "Coming soon!", description: `User search will be implemented in a future update.`})
    };
 
   const getInitials = (name: string) => {
@@ -124,7 +124,7 @@ export default function ChatPage() {
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-4">
           {messages.map((msg) => {
-            const isCurrentUser = msg.sender.id === 'currentUser';
+            const isCurrentUser = msg.sender.id === user?.uid;
             return (
               <div
                 key={msg.id}
@@ -155,7 +155,7 @@ export default function ChatPage() {
                   <Avatar className="h-8 w-8">
                      <AvatarImage src={avatarUrl ?? undefined} />
                      <AvatarFallback>
-                        {user ? getInitials(user.identifier) : <User />}
+                        {userData ? getInitials(userData.fullName) : <User />}
                      </AvatarFallback>
                   </Avatar>
                 )}
@@ -189,7 +189,7 @@ export default function ChatPage() {
             autoComplete="off"
             disabled={isTyping}
           />
-          <Button type="submit" size="icon" disabled={isTyping}>
+          <Button type="submit" size="icon" disabled={isTyping || !newMessage}>
             <Send className="h-5 w-5" />
           </Button>
         </form>
@@ -197,3 +197,5 @@ export default function ChatPage() {
     </div>
   );
 }
+
+    

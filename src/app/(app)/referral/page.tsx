@@ -16,10 +16,8 @@ export default function ReferralPage() {
   const { toast } = useToast();
 
   const referralLink = useMemo(() => {
-    if (!user) return "";
-    // In a real app, you would generate a unique referral code.
-    const code = btoa(user.identifier).slice(0, 10);
-    return `${window.location.origin}/signup?ref=${code}`;
+    if (!user || typeof window === 'undefined') return "";
+    return `${window.location.origin}/signup?ref=${user.uid}`;
   }, [user]);
 
   const copyToClipboard = () => {
@@ -89,3 +87,5 @@ export default function ReferralPage() {
     </div>
   );
 }
+
+    

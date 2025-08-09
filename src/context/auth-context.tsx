@@ -1,19 +1,43 @@
 
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { auth, db, storage } from "@/lib/firebase";
+import { 
+  createUserWithEmailAndPassword, 
+  signInWithEmailAndPassword, 
+  signOut, 
+  onAuthStateChanged,
+  User as AuthUser
+} from "firebase/auth";
+import { 
+  doc, 
+  setDoc, 
+  getDoc, 
+  onSnapshot, 
+  collection, 
+  query, 
+  where,
+  updateDoc,
+  increment,
+  writeBatch,
+  Timestamp
+} from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
-interface User {
+// Data structure interfaces
+export interface UserData {
+  uid: string;
   fullName: string;
-  identifier: string;
-  password?: string; // Should not be stored long-term, only for session
-}
-
-interface AllUsersInfo {
-    id: string;
-    identifier: string;
-    realBalance: number;
+  emailOrPhone: string;
+  realBalance: number;
+  demoBalance: number;
+  avatarUrl: string;
+  referralStats: ReferralStats;
+  accountMode: AccountMode;
+  currency: CurrencyCode;
+  createdAt: Timestamp;
 }
 
 export interface ReferralStats {
@@ -25,7 +49,7 @@ export interface Investment {
   assetId: string;
   assetName: string;
   amount: number;
-  purchaseDate: string;
+  purchaseDate: string; // ISO string
 }
 
 export interface Asset {
@@ -40,26 +64,32 @@ export interface Asset {
 export interface DepositRequest {
   id: string;
   userId: string;
-  userIdentifier: string;
+  userIdentifier: string; // emailOrPhone
   amount: number;
   method: string;
   transactionId: string;
   status: 'pending' | 'approved' | 'rejected';
-  date: string;
+  date: string; // ISO string
 }
 
 export interface WithdrawalRequest {
   id: string;
   userId: string;
-  userIdentifier: string;
+  userIdentifier: string; // emailOrPhone
   amount: number;
   method: string;
   accountNumber: string;
   status: 'pending' | 'approved' | 'rejected';
-  date: string;
+  date: string; // ISO string
 }
 
+export interface AllUsersInfo {
+    id: string;
+    identifier: string;
+    realBalance: number;
+}
 
+// Types for context
 type AccountMode = 'real' | 'demo';
 type CurrencyCode = 'BDT' | 'USD';
 
@@ -72,17 +102,15 @@ interface Currency {
 const currencies: Record<CurrencyCode, Currency> = {
     BDT: { code: 'BDT', symbol: '৳', rate: 1 },
     USD: { code: 'USD', symbol: '$', rate: 1 / 117 },
-}
+};
 
 interface AuthContextType {
-  user: User | null;
+  user: AuthUser | null;
+  userData: UserData | null;
   loading: boolean;
-  balance: number; 
-  realBalance: number;
-  demoBalance: number;
+  balance: number;
   userId: string;
   avatarUrl: string | null;
-  referralStats: ReferralStats;
   assets: Asset[];
   investments: Investment[]; 
   totalInvested: number;
@@ -92,299 +120,311 @@ interface AuthContextType {
   depositRequests: DepositRequest[];
   withdrawalRequests: WithdrawalRequest[];
   allUsers: AllUsersInfo[];
+  allReferralStats: { identifier: string; stats: ReferralStats }[];
   currency: Currency;
   toggleCurrency: () => void;
   formatCurrency: (amount: number, currencyCode?: CurrencyCode) => string;
   setAccountMode: (mode: AccountMode) => void;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
-  login: (credentials: Omit<User, 'fullName'>) => boolean;
-  signup: (userData: User, refCode: string | null) => boolean;
+  login: (credentials: { email: string; password: string }) => Promise<void>;
+  signup: (userData: { fullName: string, email: string, password: string }, refCode: string | null) => Promise<void>;
   logout: () => void;
-  updateBalance: (amount: number, mode?: AccountMode, targetUserIdentifier?: string) => void;
-  updateAvatar: (url: string) => void;
+  updateAvatar: (file: File) => void;
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
   addDepositRequest: (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
   handleDepositRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
   addWithdrawalRequest: (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
   handleWithdrawalRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
-  getAllReferralStats: () => { identifier: string; stats: ReferralStats }[];
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const USER_STORAGE_KEY = "app_user";
-const ALL_USERS_DATA_KEY = "app_all_users_data";
+// Helper to normalize email/phone for Firebase auth (emails only)
+const toFirebaseEmail = (identifier: string) => {
+    if (identifier.includes('@')) return identifier.toLowerCase();
+    // Use a dummy domain for phone numbers, as Firebase Auth requires an email format.
+    return `${identifier}@tbb.app`;
+};
 
-// User-specific keys will be prefixed with the user's identifier
-const USER_DATA_PREFIX = "app_user_data";
-
-// Global data keys
-const ASSETS_STORAGE_KEY = "app_assets";
-const DEPOSIT_REQUESTS_KEY = "app_deposit_requests_all_users";
-const WITHDRAWAL_REQUESTS_KEY = "app_withdrawal_requests_all_users";
-
-
+// Initial data for assets
 const initialAssetData = {
-    "Currencies": [
-        { id: "C1", name: "EUR/USD" },
-        { id: "C2", name: "GBP/USD" },
-        { id: "C3", name: "USD/JPY" },
-        { id: "C4", name: "AUD/USD" },
-        { id: "C5", name: "USD/CAD" },
-        { id: "C6", name: "USD/CHF" },
-        { id: "C7", name: "NZD/USD" },
-        { id: "C8", name: "EUR/GBP" },
-        { id: "C9", name: "EUR/JPY" },
-        { id: "C10", name: "GBP/JPY" },
-    ],
-    "Crypto": [
-        { id: "CR1", name: "BTC/USD" },
-        { id: "CR2", name: "ETH/USD" },
-        { id: "CR3", name: "BNB/USD" },
-        { id: "CR4", name: "XRP/USD" },
-        { id: "CR5", name: "ADA/USD" },
-        { id: "CR6", name: "SOL/USD" },
-        { id: "CR7", name: "DOGE/USD" },
-        { id: "CR8", name: "MATIC/USD" },
-        { id: "CR9", name: "LTC/USD" },
-        { id: "CR10", name: "DOT/USD" },
-    ],
-    "Commodities": [
-        { id: "CO1", name: "Gold (XAU/USD)" },
-        { id: "CO2", name: "Silver (XAG/USD)" },
-        { id: "CO3", name: "Crude Oil (WTI)" },
-        { id: "CO4", name: "Brent Oil" },
-        { id: "CO5", name: "Natural Gas" },
-        { id: "CO6", name: "Copper" },
-        { id: "CO7", name: "Corn" },
-        { id: "CO8", name: "Wheat" },
-        { id: "CO9", name: "Coffee" },
-        { id: "CO10", name: "Cotton" },
-    ],
-    "Stocks": [
-        { id: "S1", name: "Apple (AAPL)" },
-        { id: "S2", name: "Microsoft (MSFT)" },
-        { id: "S3", name: "Google (GOOGL)" },
-        { id: "S4", name: "Amazon (AMZN)" },
-        { id: "S5", name: "Meta (META)" },
-        { id: "S6", name: "Tesla (TSLA)" },
-        { id: "S7", name: "Netflix (NFLX)" },
-        { id: "S8", name: "NVIDIA (NVDA)" },
-        { id: "S9", name: "JPMorgan (JPM)" },
-        { id: "S10", name: "Coca-Cola (KO)" },
-    ]
+    "Currencies": [{ id: "C1", name: "EUR/USD" }],
+    "Crypto": [{ id: "CR1", name: "BTC/USD" }],
+    "Commodities": [{ id: "CO1", name: "Gold (XAU/USD)" }],
+    "Stocks": [{ id: "S1", name: "Apple (AAPL)" }],
 };
 
 const generateInitialAssets = (): Asset[] => {
-    const assets: Asset[] = [];
-    for (const category in initialAssetData) {
-        const assetCategory = category as keyof typeof initialAssetData;
-        initialAssetData[assetCategory].forEach(assetInfo => {
-            assets.push({
-                ...assetInfo,
-                category: assetCategory,
-                price: Math.random() * 9 + 1,
-                change: (Math.random() - 0.5) * 5,
-                favorite: false,
-            });
-        });
-    }
-    return assets;
-};
-
-const generateUserId = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return Object.entries(initialAssetData).flatMap(([category, assets]) =>
+        assets.map(assetInfo => ({
+            ...assetInfo,
+            category: category as Asset['category'],
+            price: Math.random() * 9 + 1, // Price between 1 and 10
+            change: (Math.random() - 0.5) * 5,
+            favorite: false,
+        }))
+    );
 };
 
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
-  const [user, setUser] = useState<User | null>(null);
-  const [userId, setUserId] = useState<string>("");
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [userData, setUserData] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const [accountMode, setAccountModeState] = useState<AccountMode>('real');
   
-  const [realBalance, setRealBalance] = useState<number>(0);
-  const [realInvestments, setRealInvestments] = useState<Investment[]>([]);
-
-  const [demoBalance, setDemoBalance] = useState<number>(10000);
-  const [demoInvestments, setDemoInvestments] = useState<Investment[]>([]);
-  
+  const [investments, setInvestments] = useState<Investment[]>([]);
   const [dailyProfit, setDailyProfit] = useState<number>(0);
 
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [referralStats, setReferralStats] = useState<ReferralStats>({ clicks: 0, signups: 0 });
   const [assets, setAssets] = useState<Asset[]>([]);
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
   const [allUsers, setAllUsers] = useState<AllUsersInfo[]>([]);
-  const [currency, setCurrency] = useState<Currency>(currencies.BDT);
-  
+  const [allReferralStats, setAllReferralStats] = useState<{ identifier: string; stats: ReferralStats }[]>([]);
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const profitIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-
-  const balance = accountMode === 'real' ? realBalance : demoBalance;
-  const investments = accountMode === 'real' ? realInvestments : demoInvestments;
+  // Computed values from state
+  const accountMode = userData?.accountMode || 'real';
+  const balance = accountMode === 'real' ? (userData?.realBalance || 0) : (userData?.demoBalance || 0);
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
   const totalInvestedWithProfit = totalInvested + dailyProfit;
+  const currency = currencies[userData?.currency || 'BDT'];
+  const avatarUrl = userData?.avatarUrl || null;
+  const userId = user?.uid || "";
 
-  const getLocalStorageItem = (key: string) => {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem(key);
-  };
-  
-  const setLocalStorageItem = (key: string, value: string) => {
-    if (typeof window === 'undefined') return;
-      localStorage.setItem(key, value);
-  };
 
-  const loadAllUsersData = useCallback(() => {
-    const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-    const usersInfo = allUsersData.map(userInfo => {
-        const userRealBalanceKey = `${USER_DATA_PREFIX}_${userInfo.identifier}_realBalance`;
-        const realBalance = parseFloat(getLocalStorageItem(userRealBalanceKey) || "0");
-        return { id: userInfo.id, identifier: userInfo.identifier, realBalance };
-    });
-    setAllUsers(usersInfo);
-  }, []);
-
-  const getAllReferralStats = useCallback(() => {
-    const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-    return allUsersData.map(userInfo => {
-        const userReferralKey = `${USER_DATA_PREFIX}_${userInfo.identifier}_referralStats`;
-        const stats: ReferralStats = JSON.parse(getLocalStorageItem(userReferralKey) || '{"clicks": 0, "signups": 0}');
-        return { identifier: userInfo.identifier, stats };
-    });
-  }, []);
-
-  const loadUserSession = useCallback((identifier: string) => {
-    const allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-    const loggedInUser = allUsersData.find(u => u.identifier === identifier);
-    
-    if (!loggedInUser) {
-        logout();
-        return;
-    };
-    
-    setUser(loggedInUser);
-    setUserId(loggedInUser.id);
-    
-    // User-specific data keys
-    const accountModeKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_accountMode`;
-    const realBalanceKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_realBalance`;
-    const realInvestmentsKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_realInvestments`;
-    const demoBalanceKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_demoBalance`;
-    const demoInvestmentsKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_demoInvestments`;
-    const avatarKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_avatar`;
-    const referralKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_referralStats`;
-    const currencyKey = `${USER_DATA_PREFIX}_${loggedInUser.identifier}_currency`;
-
-    const storedMode = getLocalStorageItem(accountModeKey) as AccountMode | null;
-    const storedCurrency = getLocalStorageItem(currencyKey) as CurrencyCode | null;
-
-    setAccountModeState(storedMode || 'real');
-    setCurrency(currencies[storedCurrency || 'BDT']);
-    setRealBalance(parseFloat(getLocalStorageItem(realBalanceKey) || "0"));
-    setRealInvestments(JSON.parse(getLocalStorageItem(realInvestmentsKey) || "[]"));
-    setDemoBalance(parseFloat(getLocalStorageItem(demoBalanceKey) || "10000"));
-    setDemoInvestments(JSON.parse(getLocalStorageItem(demoInvestmentsKey) || "[]"));
-    setAvatarUrl(getLocalStorageItem(avatarKey));
-    setReferralStats(JSON.parse(getLocalStorageItem(referralKey) || '{"clicks": 0, "signups": 0}'));
-    
-    // Set user in storage to persist session
-    setLocalStorageItem(USER_STORAGE_KEY, JSON.stringify(loggedInUser));
-
-    // Load global data
-    let storedAssets = getLocalStorageItem(ASSETS_STORAGE_KEY);
-    if (!storedAssets) {
-        const initialAssets = generateInitialAssets();
-        storedAssets = JSON.stringify(initialAssets);
-        setLocalStorageItem(ASSETS_STORAGE_KEY, storedAssets);
-    }
-    setAssets(JSON.parse(storedAssets));
-    setDepositRequests(JSON.parse(getLocalStorageItem(DEPOSIT_REQUESTS_KEY) || "[]"));
-    setWithdrawalRequests(JSON.parse(getLocalStorageItem(WITHDRAWAL_REQUESTS_KEY) || "[]"));
-    loadAllUsersData();
-    setLoading(false);
-  }, [loadAllUsersData]);
-  
+  // Initialize and listen for auth state changes
   useEffect(() => {
-    try {
-      const storedUser = getLocalStorageItem(USER_STORAGE_KEY);
-      if (storedUser) {
-        const parsedUser = JSON.parse(storedUser);
-        loadUserSession(parsedUser.identifier);
-      } else {
-        setLoading(false); // No user, stop loading
+    const unsubscribe = onAuthStateChanged(auth, (authUser) => {
+      setUser(authUser);
+      if (!authUser) {
+        setUserData(null);
+        setLoading(false);
       }
-    } catch (error) {
-      console.error("Failed to parse user data from localStorage", error);
-      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Fetch user data and subscribe to real-time updates when user is logged in
+  useEffect(() => {
+    if (user?.uid) {
+      const userDocRef = doc(db, "users", user.uid);
+      const unsubscribe = onSnapshot(userDocRef, (doc) => {
+        if (doc.exists()) {
+          setUserData(doc.data() as UserData);
+        }
+        setLoading(false);
+      });
+      return () => unsubscribe();
     }
-  }, [loadUserSession]);
-  
+  }, [user]);
+
+   // Subscribe to investments
+    useEffect(() => {
+        if (!user?.uid) {
+            setInvestments([]);
+            return;
+        }
+        const collectionPath = `users/${user.uid}/${accountMode}Investments`;
+        const q = query(collection(db, collectionPath));
+
+        const unsubscribe = onSnapshot(q, (querySnapshot) => {
+            const fetchedInvestments: Investment[] = [];
+            querySnapshot.forEach((doc) => {
+                fetchedInvestments.push({ assetId: doc.id, ...doc.data() } as Investment);
+            });
+            setInvestments(fetchedInvestments);
+        });
+
+        return () => unsubscribe();
+    }, [user, accountMode]);
+
+
+  // Subscribe to global data (assets, requests, all users) for admin or general use
+  useEffect(() => {
+    // Assets subscription
+    const assetsDocRef = doc(db, "globals", "assets");
+    const unsubAssets = onSnapshot(assetsDocRef, (doc) => {
+      if (doc.exists()) {
+        setAssets(doc.data().list);
+      } else {
+        const initialAssets = generateInitialAssets();
+        setDoc(assetsDocRef, { list: initialAssets });
+        setAssets(initialAssets);
+      }
+    });
+    
+    // Admin-only subscriptions
+    if (user?.uid === process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID) {
+        // Deposit Requests
+        const depositQuery = query(collection(db, "depositRequests"));
+        const unsubDeposits = onSnapshot(depositQuery, (snapshot) => {
+            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DepositRequest));
+            setDepositRequests(requests);
+        });
+
+        // Withdrawal Requests
+        const withdrawalQuery = query(collection(db, "withdrawalRequests"));
+        const unsubWithdrawals = onSnapshot(withdrawalQuery, (snapshot) => {
+            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WithdrawalRequest));
+            setWithdrawalRequests(requests);
+        });
+
+        // All Users Data
+        const usersQuery = query(collection(db, "users"));
+        const unsubUsers = onSnapshot(usersQuery, (snapshot) => {
+            const usersList = snapshot.docs.map(doc => {
+                const data = doc.data() as UserData;
+                return {
+                    id: doc.id,
+                    identifier: data.emailOrPhone,
+                    realBalance: data.realBalance
+                };
+            });
+            setAllUsers(usersList);
+
+             const referralList = snapshot.docs.map(doc => {
+                const data = doc.data() as UserData;
+                return {
+                    identifier: data.emailOrPhone,
+                    stats: data.referralStats
+                };
+             });
+             setAllReferralStats(referralList);
+        });
+
+        return () => {
+            unsubDeposits();
+            unsubWithdrawals();
+            unsubUsers();
+            unsubAssets();
+        };
+    }
+
+    return () => unsubAssets();
+  }, [user]);
+
+  // Market simulation
+  useEffect(() => {
+    marketIntervalRef.current = setInterval(async () => {
+      const assetsDocRef = doc(db, "globals", "assets");
+      const currentAssetsDoc = await getDoc(assetsDocRef);
+      if (!currentAssetsDoc.exists()) return;
+      
+      const currentAssets = currentAssetsDoc.data().list as Asset[];
+
+      const newAssets = currentAssets.map(asset => {
+        const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01);
+        const newPrice = Math.max(0.01, asset.price + fluctuation);
+        const change = ((newPrice - asset.price) / asset.price) * 100;
+        return { ...asset, price: newPrice, change: change };
+      });
+      
+      await setDoc(assetsDocRef, { list: newAssets });
+    }, 5000);
+
+    return () => {
+      if (marketIntervalRef.current) clearInterval(marketIntervalRef.current);
+    };
+  }, []);
+
+  // Live profit calculation
   const calculateAndSetProfit = useCallback(() => {
-    const currentInvestments = accountMode === 'real' ? realInvestments : demoInvestments;
-    if (currentInvestments.length === 0) {
+    if (investments.length === 0) {
       setDailyProfit(0);
       return;
     }
-    
     const now = new Date();
-    
-    const totalProfit = currentInvestments.reduce((acc, investment) => {
+    const totalProfit = investments.reduce((acc, investment) => {
         const purchaseDate = new Date(investment.purchaseDate);
         const minutesElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60);
-        const profitPerMinute = (investment.amount * 0.10) / (24 * 60);
+        const profitPerMinute = (investment.amount * 0.10) / (24 * 60); // 10% daily return
         return acc + (minutesElapsed * profitPerMinute);
     }, 0);
-
     setDailyProfit(totalProfit);
-  }, [accountMode, realInvestments, demoInvestments]);
+  }, [investments]);
 
   useEffect(() => {
-    marketIntervalRef.current = setInterval(() => {
-        setAssets(prevAssets => {
-            if (prevAssets.length === 0) return [];
-            const newAssets = prevAssets.map(asset => {
-                const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01);
-                const newPrice = Math.max(0.01, asset.price + fluctuation);
-                const change = ((newPrice - asset.price) / asset.price) * 100;
-                return { ...asset, price: newPrice, change: change };
-            });
-            setLocalStorageItem(ASSETS_STORAGE_KEY, JSON.stringify(newAssets));
-            return newAssets;
-        });
-    }, 2000);
-    
-    profitIntervalRef.current = setInterval(calculateAndSetProfit, 1000); // Update profit every second
-
-    return () => {
-        if (marketIntervalRef.current) clearInterval(marketIntervalRef.current);
-        if (profitIntervalRef.current) clearInterval(profitIntervalRef.current);
-    };
+      const profitInterval = setInterval(calculateAndSetProfit, 1000);
+      return () => clearInterval(profitInterval);
   }, [calculateAndSetProfit]);
 
-  const setAccountMode = (mode: AccountMode) => {
-    setAccountModeState(mode);
-    if(user) {
-        setLocalStorageItem(`${USER_DATA_PREFIX}_${user.identifier}_accountMode`, mode);
+  // Auth functions
+  const signup = async (signupData: { fullName: string, email: string, password: string }, refCode: string | null) => {
+    const { fullName, email, password } = signupData;
+    const firebaseEmail = toFirebaseEmail(email);
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, firebaseEmail, password);
+      const newUser = userCredential.user;
+
+      const newUserDoc: UserData = {
+        uid: newUser.uid,
+        fullName,
+        emailOrPhone: email,
+        realBalance: 0,
+        demoBalance: 10000,
+        avatarUrl: "",
+        referralStats: { clicks: 0, signups: 0 },
+        accountMode: 'real',
+        currency: 'BDT',
+        createdAt: Timestamp.now(),
+      };
+      
+      await setDoc(doc(db, "users", newUser.uid), newUserDoc);
+      
+      // Handle referral
+      if (refCode) {
+        const referrerDocRef = doc(db, "users", refCode);
+        await updateDoc(referrerDocRef, {
+            "referralStats.signups": increment(1),
+            realBalance: increment(5) // Reward per signup
+        });
+      }
+
+      toast({ title: "Signup Successful!", description: "Welcome! Your account has been created." });
+
+    } catch (error: any) {
+      console.error("Signup error:", error);
+      const message = error.code === 'auth/email-already-in-use' 
+        ? "This email or phone number is already registered."
+        : "Signup failed. Please try again.";
+      toast({ variant: "destructive", title: "Signup Failed", description: message });
+      throw error;
     }
   };
-  
-  const toggleCurrency = () => {
-      setCurrency(prev => {
-          const newCurrencyCode = prev.code === 'BDT' ? 'USD' : 'BDT';
-          if(user) {
-            setLocalStorageItem(`${USER_DATA_PREFIX}_${user.identifier}_currency`, newCurrencyCode);
-          }
-          return currencies[newCurrencyCode];
-      });
+
+  const login = async (credentials: { email: string; password: string }) => {
+    const firebaseEmail = toFirebaseEmail(credentials.email);
+    try {
+        await signInWithEmailAndPassword(auth, firebaseEmail, credentials.password);
+        toast({ title: "Login Successful", description: "Welcome back!" });
+    } catch (error: any) {
+        console.error("Login error:", error);
+        toast({ variant: "destructive", title: "Login Failed", description: "Incorrect email/phone or password." });
+        throw error;
+    }
   };
+
+  const logout = async () => {
+    await signOut(auth);
+    setUser(null);
+    setUserData(null);
+    setInvestments([]);
+    toast({ title: "Logged Out", description: "You have been successfully logged out." });
+  };
+  
+  // User data modification functions
+  const updateUserDataField = async (fields: Partial<UserData>) => {
+      if (!user?.uid) return;
+      const userDocRef = doc(db, "users", user.uid);
+      await updateDoc(userDocRef, fields);
+  };
+  
+  const setAccountMode = (mode: AccountMode) => updateUserDataField({ accountMode: mode });
+  const toggleCurrency = () => updateUserDataField({ currency: currency.code === 'BDT' ? 'USD' : 'BDT' });
 
   const formatCurrency = (amount: number, currencyCode?: CurrencyCode) => {
       const targetCurrency = currencyCode ? currencies[currencyCode] : currency;
@@ -392,282 +432,161 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return `${targetCurrency.symbol}${convertedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   
-  const signup = (userData: User, refCode: string | null): boolean => {
-    let allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-    const existingUser = allUsersData.find(u => u.identifier === userData.identifier);
-    
-    if (existingUser) {
-        return false; // User already exists
-    }
-    
-    const currentUserId = generateUserId();
-    const newUser = { id: currentUserId, ...userData };
-    allUsersData.push(newUser);
-    setLocalStorageItem(ALL_USERS_DATA_KEY, JSON.stringify(allUsersData));
-    
-    // Initialize data for new user
-    const identifier = userData.identifier;
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_realBalance`, "0");
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_realInvestments`, JSON.stringify([]));
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_demoBalance`, "10000");
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_demoInvestments`, JSON.stringify([]));
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_referralStats`, JSON.stringify({ clicks: 0, signups: 0 }));
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_accountMode`, 'real');
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${identifier}_currency`, 'BDT');
-
-
-    // Handle referral logic here if needed
-
-    loadUserSession(userData.identifier);
-    return true;
-  };
-  
-  const login = (credentials: Omit<User, 'fullName'>): boolean => {
-    let allUsersData: (User & {id: string})[] = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-    let existingUser = allUsersData.find(u => u.identifier === credentials.identifier && u.password === credentials.password);
-    
-    // Special case for admin: if account doesn't exist, create it on first login.
-    if (credentials.identifier === '01792157184' && credentials.password === 'Mdesa1111' && !existingUser) {
-        const adminData = {
-            fullName: "Admin",
-            identifier: "01792157184",
-            password: "Mdesa1111"
-        };
-        signup(adminData, null); // Sign up admin without ref code
-        allUsersData = JSON.parse(getLocalStorageItem(ALL_USERS_DATA_KEY) || "[]");
-        existingUser = allUsersData.find(u => u.identifier === credentials.identifier);
-    }
-
-    if (existingUser) {
-        loadUserSession(existingUser.identifier);
-        return true;
-    }
-
-    return false;
-  };
-
-  const logout = () => {
-    setUser(null);
-    setUserId("");
-    setAvatarUrl(null);
-    setReferralStats({ clicks: 0, signups: 0 });
-    setRealBalance(0);
-    setRealInvestments([]);
-    setDemoBalance(10000);
-    setDemoInvestments([]);
-    setDailyProfit(0);
-    localStorage.removeItem(USER_STORAGE_KEY);
-  };
-  
-  const updateBalance = (amount: number, mode: AccountMode = accountMode, targetUserIdentifier?: string) => {
-    const identifier = targetUserIdentifier || user?.identifier;
-    if (!identifier) return;
-
-    const balanceKey = mode === 'real' ? `${USER_DATA_PREFIX}_${identifier}_realBalance` : `${USER_DATA_PREFIX}_${identifier}_demoBalance`;
-    
-    if (identifier === user?.identifier) {
-        const setBalance = mode === 'real' ? setRealBalance : setDemoBalance;
-        setBalance(prev => {
-            const newBalance = prev + amount;
-            setLocalStorageItem(balanceKey, String(newBalance));
-            return newBalance;
-        });
-    } else { 
-        const currentBalance = parseFloat(getLocalStorageItem(balanceKey) || (mode === 'demo' ? "10000" : "0"));
-        const newBalance = currentBalance + amount;
-        setLocalStorageItem(balanceKey, String(newBalance));
-    }
-    loadAllUsersData();
-  };
-
-  const updateAvatar = (url: string) => {
+  const updateAvatar = async (file: File) => {
     if (!user) return;
-    setAvatarUrl(url);
-    setLocalStorageItem(`${USER_DATA_PREFIX}_${user.identifier}_avatar`, url);
+    setLoading(true);
+    const storageRef = ref(storage, `avatars/${user.uid}/${file.name}`);
+    try {
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadURL = await getDownloadURL(snapshot.ref);
+        await updateUserDataField({ avatarUrl: downloadURL });
+        toast({ title: "Profile picture updated!" });
+    } catch (error) {
+        console.error("Avatar upload error:", error);
+        toast({ variant: "destructive", title: "Upload Failed", description: "Could not update your profile picture." });
+    } finally {
+        setLoading(false);
+    }
   };
 
-  const addInvestment = (assetId: string, amount: number) => {
-    if (!user) return;
+  const addInvestment = async (assetId: string, amount: number) => {
+    if (!user || !userData) return;
     const asset = assets.find(a => a.id === assetId);
-    if (!asset) {
-      toast({ variant: "destructive", title: "Asset not found" });
-      return;
-    }
+    if (!asset) return;
+
     if (amount > balance) {
-      toast({ variant: "destructive", title: "Insufficient balance" });
+      toast({ variant: "destructive", title: "Insufficient Balance" });
       return;
     }
-
-    const newInvestment: Investment = {
-      assetId,
-      assetName: asset.name,
-      amount,
-      purchaseDate: new Date().toISOString(),
-    };
-
-    updateBalance(-amount);
     
-    const investmentsKey = accountMode === 'real' ? `${USER_DATA_PREFIX}_${user.identifier}_realInvestments` : `${USER_DATA_PREFIX}_${user.identifier}_demoInvestments`;
-    const setInvestments = accountMode === 'real' ? setRealInvestments : setDemoInvestments;
+    const newInvestment: Investment = {
+        assetId,
+        assetName: asset.name,
+        amount,
+        purchaseDate: new Date().toISOString(),
+    };
+    
+    const batch = writeBatch(db);
+    const userDocRef = doc(db, "users", user.uid);
+    const investmentDocRef = doc(db, `users/${user.uid}/${accountMode}Investments`, assetId);
 
-    setInvestments(prev => {
-        const updated = [...prev, newInvestment];
-        setLocalStorageItem(investmentsKey, JSON.stringify(updated));
-        return updated;
-    });
-
-    toast({ title: "Investment Successful!", description: `You invested ${formatCurrency(amount)} in ${asset.name} (${accountMode} mode).` });
+    const balanceField = accountMode === 'real' ? 'realBalance' : 'demoBalance';
+    batch.update(userDocRef, { [balanceField]: increment(-amount) });
+    batch.set(investmentDocRef, newInvestment);
+    
+    await batch.commit();
+    toast({ title: "Investment Successful!", description: `You invested ${formatCurrency(amount)} in ${asset.name}.` });
   };
-
-  const sellInvestment = (assetId: string) => {
-    if (!user) return;
+  
+  const sellInvestment = async (assetId: string) => {
+    if (!user || !userData) return;
     const investment = investments.find(inv => inv.assetId === assetId);
-    if (!investment) {
-       toast({ variant: "destructive", title: "Investment not found" });
-      return;
-    }
+    if (!investment) return;
     
     const now = new Date();
     const purchaseDate = new Date(investment.purchaseDate);
-    
     const minutesElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60);
     const profitPerMinute = (investment.amount * 0.10) / (24 * 60);
     const profit = minutesElapsed * profitPerMinute;
-    
-    updateBalance(investment.amount + profit);
-    
-    const investmentsKey = accountMode === 'real' ? `${USER_DATA_PREFIX}_${user.identifier}_realInvestments` : `${USER_DATA_PREFIX}_${user.identifier}_demoInvestments`;
-    const setInvestments = accountMode === 'real' ? setRealInvestments : setDemoInvestments;
+    const amountToReturn = investment.amount + profit;
 
-    setInvestments(prev => {
-        const updated = prev.filter(inv => inv.assetId !== assetId);
-        setLocalStorageItem(investmentsKey, JSON.stringify(updated));
-        return updated;
-    });
+    const batch = writeBatch(db);
+    const userDocRef = doc(db, "users", user.uid);
+    const investmentDocRef = doc(db, `users/${user.uid}/${accountMode}Investments`, assetId);
 
-    toast({ title: "Investment Sold!", description: `You sold your investment in ${investment.assetName} and earned a profit of ${formatCurrency(profit)}.` });
+    const balanceField = accountMode === 'real' ? 'realBalance' : 'demoBalance';
+    batch.update(userDocRef, { [balanceField]: increment(amountToReturn) });
+    batch.delete(investmentDocRef);
+
+    await batch.commit();
+    toast({ title: "Investment Sold!", description: `You sold your investment and received ${formatCurrency(amountToReturn)}.` });
   };
-
-  const getAssetById = useCallback((id: string) => {
-    const currentAssets = JSON.parse(getLocalStorageItem(ASSETS_STORAGE_KEY) || "[]") as Asset[];
-    return currentAssets.find(asset => asset.id === id);
-  }, []);
-
+  
+  const getAssetById = (id: string) => assets.find(asset => asset.id === id);
   const toggleFavorite = (id: string) => {
-    setAssets(prevAssets => {
-        const newAssets = prevAssets.map(asset => 
-            asset.id === id ? { ...asset, favorite: !asset.favorite } : asset
-        );
-        setLocalStorageItem(ASSETS_STORAGE_KEY, JSON.stringify(newAssets));
-        return newAssets;
-    });
+    // This is a client-side only operation for now. Can be moved to Firestore if needed.
+    const newAssets = assets.map(asset => asset.id === id ? { ...asset, favorite: !asset.favorite } : asset);
+    setAssets(newAssets);
   };
-
-  const addDepositRequest = (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
-    if (!user) return;
+  
+  // Admin and request functions
+  const addDepositRequest = async (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+    if (!user || !userData) return;
+    const id = `dep_${new Date().getTime()}`;
     const newRequest: DepositRequest = {
-        id: `dep_${new Date().getTime()}`,
-        userId: userId,
-        userIdentifier: user.identifier,
-        ...request,
+        id,
+        userId: user.uid,
+        userIdentifier: userData.emailOrPhone,
         status: 'pending',
         date: new Date().toISOString(),
+        ...request,
     };
-    const allRequests = JSON.parse(getLocalStorageItem(DEPOSIT_REQUESTS_KEY) || "[]");
-    const updatedRequests = [...allRequests, newRequest];
-    setLocalStorageItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updatedRequests));
-    setDepositRequests(updatedRequests);
+    await setDoc(doc(db, "depositRequests", id), newRequest);
+    toast({ title: "Deposit Request Submitted", description: "Your request is pending approval." });
   };
 
-  const handleDepositRequest = (requestId: string, newStatus: 'approved' | 'rejected') => {
-      const allRequests: DepositRequest[] = JSON.parse(getLocalStorageItem(DEPOSIT_REQUESTS_KEY) || "[]");
-      let requestToHandle: DepositRequest | undefined;
+  const handleDepositRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
+      const requestDocRef = doc(db, "depositRequests", requestId);
+      const requestDoc = await getDoc(requestDocRef);
+      if (!requestDoc.exists()) return;
+      
+      const requestData = requestDoc.data() as DepositRequest;
+      const userDocRef = doc(db, "users", requestData.userId);
 
-      const updatedRequests = allRequests.map(req => {
-          if (req.id === requestId) {
-              requestToHandle = { ...req, status: newStatus };
-              return requestToHandle;
-          }
-          return req;
-      });
-
-      setLocalStorageItem(DEPOSIT_REQUESTS_KEY, JSON.stringify(updatedRequests));
-      setDepositRequests(updatedRequests);
-
-      if (requestToHandle && newStatus === 'approved') {
-          updateBalance(requestToHandle.amount, 'real', requestToHandle.userIdentifier);
-          toast({
-              title: "Deposit Approved",
-              description: `${formatCurrency(requestToHandle.amount)} has been added to ${requestToHandle.userIdentifier}'s real balance.`
-          });
-      } else if (requestToHandle && newStatus === 'rejected') {
-          toast({
-              variant: "destructive",
-              title: "Deposit Rejected",
-              description: `The deposit request for ${formatCurrency(requestToHandle.amount)} from ${requestToHandle.userIdentifier} has been rejected.`
-          });
+      const batch = writeBatch(db);
+      batch.update(requestDocRef, { status: newStatus });
+      
+      if (newStatus === 'approved') {
+          batch.update(userDocRef, { realBalance: increment(requestData.amount) });
       }
+
+      await batch.commit();
+      toast({ title: `Deposit ${newStatus}`, description: `Request from ${requestData.userIdentifier} has been ${newStatus}.` });
   };
 
-  const addWithdrawalRequest = (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
-    if (!user) return;
-
+  const addWithdrawalRequest = async (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+    if (!user || !userData) return;
+    const id = `wd_${new Date().getTime()}`;
     const newRequest: WithdrawalRequest = {
-      id: `wd_${new Date().getTime()}`,
-      userId: userId,
-      userIdentifier: user.identifier,
-      ...request,
+      id,
+      userId: user.uid,
+      userIdentifier: userData.emailOrPhone,
       status: 'pending',
       date: new Date().toISOString(),
+      ...request,
     };
-    const allRequests: WithdrawalRequest[] = JSON.parse(getLocalStorageItem(WITHDRAWAL_REQUESTS_KEY) || "[]");
-    const updatedRequests = [...allRequests, newRequest];
-    setLocalStorageItem(WITHDRAWAL_REQUESTS_KEY, JSON.stringify(updatedRequests));
-    setWithdrawalRequests(updatedRequests);
+    await setDoc(doc(db, "withdrawalRequests", id), newRequest);
+    toast({ title: "Withdrawal Request Submitted", description: "Your request is pending approval." });
   };
 
-  const handleWithdrawalRequest = (requestId: string, newStatus: 'approved' | 'rejected') => {
-    const allRequests: WithdrawalRequest[] = JSON.parse(getLocalStorageItem(WITHDRAWAL_REQUESTS_KEY) || "[]");
-    let requestToHandle: WithdrawalRequest | undefined;
+  const handleWithdrawalRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
+    const requestDocRef = doc(db, "withdrawalRequests", requestId);
+    const requestDoc = await getDoc(requestDocRef);
+    if (!requestDoc.exists()) return;
 
-    const updatedRequests = allRequests.map(req => {
-      if (req.id === requestId) {
-        requestToHandle = { ...req, status: newStatus };
-        return requestToHandle;
-      }
-      return req;
-    });
+    const requestData = requestDoc.data() as WithdrawalRequest;
+    const userDocRef = doc(db, "users", requestData.userId);
 
-    setLocalStorageItem(WITHDRAWAL_REQUESTS_KEY, JSON.stringify(updatedRequests));
-    setWithdrawalRequests(updatedRequests);
-
-    if (requestToHandle) {
-      if (newStatus === 'approved') {
-        updateBalance(-requestToHandle.amount, 'real', requestToHandle.userIdentifier);
-        toast({
-          title: "Withdrawal Approved",
-          description: `The withdrawal of ${formatCurrency(requestToHandle.amount)} for ${requestToHandle.userIdentifier} has been approved.`
-        });
-      } else if (requestToHandle && newStatus === 'rejected') {
-        toast({
-          variant: "destructive",
-          title: "Withdrawal Rejected",
-          description: `The request for ${formatCurrency(requestToHandle.amount)} from ${requestToHandle.userIdentifier} was rejected.`
-        });
-      }
+    const batch = writeBatch(db);
+    batch.update(requestDocRef, { status: newStatus });
+    
+    // NOTE: In a real app, you'd only decrement the balance AFTER actually sending the money.
+    if (newStatus === 'approved') {
+        batch.update(userDocRef, { realBalance: increment(-requestData.amount) });
     }
+
+    await batch.commit();
+    toast({ title: `Withdrawal ${newStatus}`, description: `Request from ${requestData.userIdentifier} has been ${newStatus}.` });
   };
 
 
   const contextValue: AuthContextType = {
     user,
+    userData,
     loading,
     balance,
-    realBalance,
-    demoBalance,
     userId,
     avatarUrl,
-    referralStats,
     assets,
     investments,
     totalInvested,
@@ -677,6 +596,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     depositRequests,
     withdrawalRequests,
     allUsers,
+    allReferralStats,
     currency,
     toggleCurrency,
     formatCurrency,
@@ -686,7 +606,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login,
     signup,
     logout,
-    updateBalance,
     updateAvatar,
     addInvestment,
     sellInvestment,
@@ -694,7 +613,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     handleDepositRequest,
     addWithdrawalRequest,
     handleWithdrawalRequest,
-    getAllReferralStats,
   };
 
   return (
@@ -711,3 +629,5 @@ export function useAuth() {
   }
   return context;
 }
+
+    

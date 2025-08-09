@@ -35,7 +35,7 @@ export default function SignupPage() {
     }
   }, [user, router]);
   
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
       toast({
@@ -47,19 +47,13 @@ export default function SignupPage() {
     }
     
     if (fullName && identifier && password) {
-      const success = signup({ fullName, identifier, password }, searchParams.get('ref'));
-      if (success) {
-        toast({
-          title: "Signup Successful!",
-          description: "You have been logged in.",
-        });
-        router.push("/");
-      } else {
-        toast({
-          variant: "destructive",
-          title: "Signup Failed",
-          description: "An account with this email or phone already exists.",
-        });
+      const refCode = searchParams.get('ref');
+      try {
+        await signup({ fullName, email: identifier, password }, refCode);
+        // The useEffect will handle the redirect to home
+      } catch (error) {
+        // Toast is handled in the signup function
+        console.log("Signup failed from component");
       }
     } else {
       toast({
@@ -146,3 +140,5 @@ export default function SignupPage() {
     </div>
   );
 }
+
+    

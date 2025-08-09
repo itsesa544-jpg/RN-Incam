@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Check, X, ArrowLeft, Award, MousePointerClick, Users, Banknote, LandPlot, Copy } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
+import { User as AuthUser } from 'firebase/auth';
 
 const REWARD_PER_CLICK = 1;
 const REWARD_PER_SIGNUP = 5;
@@ -49,6 +50,7 @@ export default function AdminPage() {
   const { toast } = useToast();
   const router = useRouter();
   const { 
+      user,
       depositRequests, 
       handleDepositRequest, 
       withdrawalRequests, 
@@ -56,23 +58,20 @@ export default function AdminPage() {
       allUsers,
       formatCurrency,
       loading,
-      getAllReferralStats
+      allReferralStats,
+      logout
   } = useAuth();
-  
-  const [allReferralStats, setAllReferralStats] = useState<ReferralInfo[]>([]);
 
   useEffect(() => {
-    setAllReferralStats(getAllReferralStats());
-  }, [getAllReferralStats]);
+    // This check ensures only the admin can access this page.
+    if (!loading && user?.uid !== process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID) {
+      toast({ variant: 'destructive', title: 'Access Denied', description: 'You are not authorized to view this page.' });
+      router.push('/');
+    }
+  }, [user, loading, router, toast]);
 
   const pendingDepositRequests = depositRequests.filter(req => req.status === 'pending');
   const pendingWithdrawalRequests = withdrawalRequests.filter(req => req.status === 'pending');
-
-  useEffect(() => {
-    if (sessionStorage.getItem('adminAuthenticated') === 'true') {
-      setIsAuthenticated(true);
-    }
-  }, []);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text).then(() => {
@@ -83,21 +82,9 @@ export default function AdminPage() {
     });
   };
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (username === '01792157184' && password === 'Mdesa1111') {
-      setIsAuthenticated(true);
-      sessionStorage.setItem('adminAuthenticated', 'true');
-      toast({ title: 'Authentication Successful', description: 'Welcome, Admin!' });
-    } else {
-      toast({ variant: 'destructive', title: 'Authentication Failed', description: 'Incorrect username or password.' });
-    }
-  };
-
   const handleLogout = () => {
-    setIsAuthenticated(false);
-    sessionStorage.removeItem('adminAuthenticated');
-    router.push('/');
+    logout();
+    router.push('/login');
   };
 
   const getTotalReferralEarnings = (stats: ReferralStats) => {
@@ -106,50 +93,8 @@ export default function AdminPage() {
       return earningsFromClicks + earningsFromSignups;
   }
 
-  if (loading) {
+  if (loading || user?.uid !== process.env.NEXT_PUBLIC_FIREBASE_ADMIN_UID) {
     return <div className="flex h-screen items-center justify-center">Loading Admin Panel...</div>;
-  }
-
-  if (!isAuthenticated) {
-     return (
-      <div className="flex justify-center items-center h-full">
-        <Card className="w-full max-w-sm">
-          <CardHeader>
-            <CardTitle>Admin Login</CardTitle>
-            <CardDescription>Enter credentials to access the dashboard.</CardDescription>
-          </CardHeader>
-          <form onSubmit={handleLogin}>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
-                <Input 
-                    id="username" 
-                    type="text" 
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    required 
-                    placeholder="Enter your username"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input 
-                    id="password" 
-                    type="password" 
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required 
-                    placeholder="Enter your password"
-                />
-              </div>
-            </CardContent>
-            <CardContent>
-                 <Button type="submit" className="w-full">Login</Button>
-            </CardContent>
-          </form>
-        </Card>
-      </div>
-    );
   }
 
   return (
@@ -202,7 +147,7 @@ export default function AdminPage() {
                         <TableBody>
                             {pendingDepositRequests.map((req) => (
                                 <TableRow key={req.id}>
-                                    <TableCell className="font-mono">{req.userId}</TableCell>
+                                    <TableCell className="font-mono text-xs">{req.userId}</TableCell>
                                     <TableCell>{req.userIdentifier}</TableCell>
                                     <TableCell className="font-medium">{formatCurrency(req.amount)}</TableCell>
                                     <TableCell>
@@ -258,7 +203,7 @@ export default function AdminPage() {
                         <TableBody>
                             {pendingWithdrawalRequests.map((req) => (
                                 <TableRow key={req.id}>
-                                    <TableCell className="font-mono">{req.userId}</TableCell>
+                                    <TableCell className="font-mono text-xs">{req.userId}</TableCell>
                                     <TableCell>{req.userIdentifier}</TableCell>
                                     <TableCell className="font-medium">{formatCurrency(req.amount)}</TableCell>
                                     <TableCell>
@@ -317,7 +262,7 @@ export default function AdminPage() {
                         <TableBody>
                             {allUsers.map((u) => (
                                 <TableRow key={u.id}>
-                                    <TableCell className="font-mono">{u.id}</TableCell>
+                                    <TableCell className="font-mono text-xs">{u.id}</TableCell>
                                     <TableCell>{u.identifier}</TableCell>
                                     <TableCell className="text-right font-medium">{formatCurrency(u.realBalance)}</TableCell>
                                 </TableRow>
@@ -383,3 +328,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

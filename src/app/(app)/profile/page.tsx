@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 const dailyTransactions: any[] = [];
 
 export default function ProfilePage() {
-  const { user, balance, userId, avatarUrl, updateAvatar, formatCurrency, currency } = useAuth();
+  const { user, userData, balance, avatarUrl, updateAvatar, formatCurrency, currency } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -25,8 +25,7 @@ export default function ProfilePage() {
 
   const referralLink = useMemo(() => {
     if (!user || typeof window === 'undefined') return "";
-    const code = btoa(user.identifier).slice(0, 10);
-    return `${window.location.origin}/signup?ref=${code}`;
+    return `${window.location.origin}/signup?ref=${user.uid}`;
   }, [user]);
 
   const copyToClipboard = (text: string) => {
@@ -50,21 +49,12 @@ export default function ProfilePage() {
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
-        updateAvatar(result);
-         toast({
-            title: "Profile picture updated!",
-            description: "Your new picture has been saved.",
-         });
-      };
-      reader.readAsDataURL(file);
+    if (file && user) {
+      updateAvatar(file);
     }
   };
 
-  if (!user) {
+  if (!user || !userData) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <p>Loading user data...</p>
@@ -72,9 +62,9 @@ export default function ProfilePage() {
     );
   }
 
-  const getInitials = (identifier: string) => {
-    if (identifier) {
-      return identifier.charAt(0).toUpperCase();
+  const getInitials = (name: string) => {
+    if (name) {
+      return name.charAt(0).toUpperCase();
     }
     return <User className="h-12 w-12" />;
   };
@@ -85,7 +75,7 @@ export default function ProfilePage() {
         <Avatar className="h-28 w-28 border-4 border-primary/20">
             <AvatarImage src={avatarUrl ?? undefined} alt="User avatar" />
             <AvatarFallback className="text-4xl bg-muted">
-                {getInitials(user.identifier)}
+                {getInitials(userData.fullName)}
             </AvatarFallback>
         </Avatar>
         <input 
@@ -105,10 +95,10 @@ export default function ProfilePage() {
       </div>
 
       <div className="text-center">
-        <h1 className="text-2xl font-bold">{user.identifier}</h1>
+        <h1 className="text-2xl font-bold">{userData.fullName}</h1>
         <div className="text-muted-foreground flex items-center justify-center gap-2">
-            <span>ID: {userId}</span>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(userId)}>
+            <span className="text-xs">ID: {user.uid}</span>
+            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(user.uid)}>
                 <Copy className="h-4 w-4" />
             </Button>
         </div>
@@ -215,3 +205,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    

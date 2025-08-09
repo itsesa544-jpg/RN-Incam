@@ -9,10 +9,13 @@ const REWARD_PER_CLICK = 1;
 const REWARD_PER_SIGNUP = 5;
 
 export default function ReferralHistoryPage() {
-  const { referralStats, formatCurrency } = useAuth();
+  const { userData, formatCurrency } = useAuth();
   
-  const earningsFromClicks = referralStats.clicks * REWARD_PER_CLICK;
-  const earningsFromSignups = referralStats.signups * REWARD_PER_SIGNUP;
+  const clicks = userData?.referralStats?.clicks || 0;
+  const signups = userData?.referralStats?.signups || 0;
+
+  const earningsFromClicks = clicks * REWARD_PER_CLICK;
+  const earningsFromSignups = signups * REWARD_PER_SIGNUP;
   const totalEarnings = earningsFromClicks + earningsFromSignups;
 
   return (
@@ -28,7 +31,7 @@ export default function ReferralHistoryPage() {
                 <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">{referralStats.signups}</div>
+                <div className="text-2xl font-bold">{signups}</div>
                 <p className="text-xs text-muted-foreground">
                     users joined from your link
                 </p>
@@ -40,7 +43,7 @@ export default function ReferralHistoryPage() {
                 <MousePointerClick className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">{referralStats.clicks}</div>
+                <div className="text-2xl font-bold">{clicks}</div>
                 <p className="text-xs text-muted-foreground">
                     total clicks on your referral link
                 </p>
@@ -76,3 +79,5 @@ export default function ReferralHistoryPage() {
     </div>
   );
 }
+
+    
