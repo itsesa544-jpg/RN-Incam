@@ -55,25 +55,19 @@ function BottomNavBar() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !user) {
-      router.push("/login");
+      router.push('/login');
     }
   }, [user, loading, router]);
   
-  if (loading) {
+  if (loading || !user) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <div className="text-lg font-semibold">Loading...</div>
       </div>
     );
-  }
-
-  // Prevents flicker of the app layout for non-logged-in users
-  if (!user) {
-    return null;
   }
   
   return (
@@ -99,5 +93,3 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
-
-    

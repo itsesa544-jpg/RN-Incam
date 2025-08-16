@@ -25,8 +25,8 @@ export default function RootLayout({
       <body className={`font-sans antialiased ${inter.variable} dark`}>
         <AuthProvider>
           {children}
-          <Toaster />
         </AuthProvider>
+        <Toaster />
       </body>
     </html>
   );
