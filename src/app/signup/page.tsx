@@ -28,12 +28,20 @@ export default function SignupPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const [referralCode, setReferralCode] = useState("");
 
   useEffect(() => {
     if (user) {
       router.push("/");
     }
   }, [user, router]);
+  
+  useEffect(() => {
+    const refCode = searchParams.get('ref');
+    if (refCode) {
+        setReferralCode(refCode);
+    }
+  }, [searchParams]);
   
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +52,15 @@ export default function SignupPage() {
         description: "Please check your password and try again.",
       });
       return;
+    }
+    
+    if (password.length < 6) {
+        toast({
+            variant: "destructive",
+            title: "Weak Password",
+            description: "Password must be at least 6 characters long.",
+        });
+        return;
     }
     
     if (fullName && identifier && password) {
@@ -107,7 +124,7 @@ export default function SignupPage() {
                 id="password" 
                 type="password" 
                 required
-                placeholder="Create a password"
+                placeholder="Create a password (min. 6 characters)"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -123,6 +140,18 @@ export default function SignupPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
             </div>
+             {referralCode && (
+                <div className="grid gap-2">
+                    <Label htmlFor="referral">Referral Code</Label>
+                    <Input
+                        id="referral"
+                        type="text"
+                        value={referralCode}
+                        disabled
+                        className="bg-muted"
+                    />
+                </div>
+             )}
           </CardContent>
           <CardFooter className="flex flex-col">
             <Button className="w-full" type="submit">
@@ -140,5 +169,3 @@ export default function SignupPage() {
     </div>
   );
 }
-
-    
