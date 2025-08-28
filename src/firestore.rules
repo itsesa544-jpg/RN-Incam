@@ -1,0 +1,42 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    match /users/{userId} {
+      // Allow user creation by anyone (for signup)
+      allow create: if true;
+      // Allow users to get and update their own document
+      allow get, update: if isSignedIn() && isOwner(userId);
+    }
+
+    match /globals/{document} {
+      allow read: if true;
+      allow write: if false; // Should only be updated from server/admin
+    }
+
+    match /depositRequests/{requestId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && isOwner(resource.data.userId);
+    }
+
+    match /withdrawalRequests/{requestId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && isOwner(resource.data.userId);
+    }
+    
+    // Investments are a subcollection of users
+    match /users/{userId}/{investmentCollection}/{assetId} {
+        allow read, create, delete, update: if isSignedIn() && isOwner(userId);
+    }
+  }
+}
