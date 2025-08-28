@@ -3,39 +3,45 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if a user is authenticated
+
+    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
     
-    // Users can read/write their own data
     match /users/{userId} {
-      allow read, update: if isSignedIn() && request.auth.uid == userId;
-      allow create: if isSignedIn();
-    }
-    
-    // Authenticated users can read global data like assets
-    match /globals/assets {
-      allow read: if isSignedIn();
-      // Writing to globals should be restricted, e.g., to an admin role in a secure setup
-      allow write: if false; 
-    }
-    
-    // Users can create their own deposit/withdrawal requests
-    match /depositRequests/{requestId} {
-      allow create: if isSignedIn();
-      allow read, update, delete: if false; // Should be handled by backend/admins
-    }
-    
-    match /withdrawalRequests/{requestId} {
-      allow create: if isSignedIn();
-      allow read, update, delete: if false; // Should be handled by backend/admins
+      // Allow user creation by anyone, this is for signup.
+      allow create: if true;
+      
+      // Allow users to read and update their own data only.
+      allow get, update: if isSignedIn() && isOwner(userId);
     }
 
-    // Users can manage their own investments
-    match /users/{userId}/{accountMode}Investments/{assetId} {
-      allow read, write, delete: if isSignedIn() && request.auth.uid == userId;
+    match /globals/{document} {
+      // Anyone can read global data like assets.
+      allow get: if true;
+      // Only admins should write (functionality removed for now).
+      allow write: if false;
+    }
+
+    // This rule applies to all subcollections of users
+    match /users/{userId}/{collection}/{docId} {
+        allow read, write: if isSignedIn() && isOwner(userId);
+    }
+    
+    // Deposit and Withdrawal requests are readable only by their owner.
+    match /depositRequests/{requestId} {
+      allow read, create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if false; // Should be handled by backend/admin
+    }
+
+    match /withdrawalRequests/{requestId} {
+      allow read, create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if false; // Should be handled by backend/admin
     }
   }
 }
