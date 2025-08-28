@@ -4,15 +4,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { auth, db, storage } from "@/lib/firebase";
-import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword, 
-  signOut, 
-  onAuthStateChanged,
-  User as AuthUser,
-  setPersistence,
-  browserLocalPersistence
-} from "firebase/auth";
+import { User as AuthUser } from "firebase/auth";
 import { 
   doc, 
   setDoc, 
@@ -24,7 +16,6 @@ import {
   increment,
   writeBatch,
   Timestamp,
-  collectionGroup,
   where
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -128,26 +119,14 @@ interface AuthContextType {
   setAccountMode: (mode: AccountMode) => void;
   getAssetById: (id: string) => Asset | undefined;
   toggleFavorite: (id: string) => void;
-  login: (credentials: { email: string; password: string }) => Promise<void>;
-  signup: (userData: { fullName: string, email: string, password: string }, refCode: string | null) => Promise<void>;
-  logout: () => void;
   updateAvatar: (file: File) => void;
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
   addDepositRequest: (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
   addWithdrawalRequest: (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
-  handleDepositRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
-  handleWithdrawalRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-// Helper to normalize email/phone for Firebase auth (emails only)
-const toFirebaseEmail = (identifier: string) => {
-    if (identifier.includes('@')) return identifier.toLowerCase();
-    // Use a dummy domain for phone numbers, as Firebase Auth requires an email format.
-    return `${identifier}@tbb.app`;
-};
 
 // Initial data for assets
 const initialAssetData = {
@@ -191,41 +170,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const totalInvestedWithProfit = totalInvested + dailyProfit;
   const currency = currencies[userData?.currency || 'BDT'];
   const avatarUrl = userData?.avatarUrl || null;
-  const userId = user?.uid || "";
+  const userId = user?.uid || "default-user";
 
 
-  // Initialize and listen for auth state changes
+  // Initialize a default user since login/signup is removed
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
-      setUser(authUser);
-      if (authUser) {
-         await setPersistence(auth, browserLocalPersistence);
-      }
-      if (!authUser) {
-        setUserData(null);
+    const defaultUserId = "default-user";
+    const userDocRef = doc(db, "users", defaultUserId);
+
+    const setupDefaultUser = async () => {
+        setLoading(true);
+        const docSnap = await getDoc(userDocRef);
+        if (!docSnap.exists()) {
+            const defaultUserData: UserData = {
+                uid: defaultUserId,
+                fullName: "Guest User",
+                emailOrPhone: "guest@example.com",
+                realBalance: 10000,
+                demoBalance: 50000,
+                avatarUrl: "",
+                referralStats: { clicks: 0, signups: 0 },
+                accountMode: 'real',
+                currency: 'BDT',
+                createdAt: Timestamp.now(),
+            };
+            await setDoc(userDocRef, defaultUserData);
+            setUserData(defaultUserData);
+        } else {
+            setUserData(docSnap.data() as UserData);
+        }
+        // Mock a user object for components that expect it
+        setUser({ uid: defaultUserId } as AuthUser);
         setLoading(false);
-      }
-    });
-    return () => unsubscribe();
+    };
+
+    setupDefaultUser();
   }, []);
 
-  // Fetch user data and subscribe to real-time updates when user is logged in
+
+  // Fetch user data and subscribe to real-time updates when user is "logged in"
   useEffect(() => {
-    if (!user?.uid) {
-        setLoading(false);
-        return;
-    };
+    if (!user?.uid) return;
     
-    setLoading(true);
     const userDocRef = doc(db, "users", user.uid);
     const unsubscribeUser = onSnapshot(userDocRef, (doc) => {
       if (doc.exists()) {
         setUserData(doc.data() as UserData);
       }
-      setLoading(false); // Set loading to false after user data is fetched
     }, (error) => {
         console.error("Error fetching user data:", error);
-        setLoading(false);
     });
     return () => unsubscribeUser();
   }, [user]);
@@ -339,74 +332,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const profitInterval = setInterval(calculateAndSetProfit, 1000);
       return () => clearInterval(profitInterval);
   }, [calculateAndSetProfit]);
-
-  // Auth functions
-  const signup = async (signupData: { fullName: string, email: string, password: string }, refCode: string | null) => {
-    const { fullName, email, password } = signupData;
-    const firebaseEmail = toFirebaseEmail(email);
-
-    try {
-      const userCredential = await createUserWithEmailAndPassword(auth, firebaseEmail, password);
-      const newUser = userCredential.user;
-
-      const newUserDoc: UserData = {
-        uid: newUser.uid,
-        fullName,
-        emailOrPhone: email,
-        realBalance: 0,
-        demoBalance: 10000,
-        avatarUrl: "",
-        referralStats: { clicks: 0, signups: 0 },
-        accountMode: 'real',
-        currency: 'BDT',
-        createdAt: Timestamp.now(),
-      };
-      
-      await setDoc(doc(db, "users", newUser.uid), newUserDoc);
-      
-      if (refCode) {
-        const referrerDocRef = doc(db, "users", refCode);
-        const referrerDoc = await getDoc(referrerDocRef);
-        if (referrerDoc.exists()){
-             await updateDoc(referrerDocRef, {
-                "referralStats.signups": increment(1),
-                realBalance: increment(5) // Reward per signup
-            });
-        }
-      }
-
-      toast({ title: "Signup Successful!", description: "Welcome! Your account has been created." });
-
-    } catch (error: any) {
-      console.error("Signup error:", error);
-      const message = error.code === 'auth/email-already-in-use' 
-        ? "This email or phone number is already registered."
-        : "Signup failed. Please try again.";
-      toast({ variant: "destructive", title: "Signup Failed", description: message });
-      throw error;
-    }
-  };
-
-  const login = async (credentials: { email: string; password: string }) => {
-    const firebaseEmail = toFirebaseEmail(credentials.email);
-    try {
-        await setPersistence(auth, browserLocalPersistence);
-        await signInWithEmailAndPassword(auth, firebaseEmail, credentials.password);
-        toast({ title: "Login Successful", description: "Welcome back!" });
-    } catch (error: any) {
-        console.error("Login error:", error);
-        toast({ variant: "destructive", title: "Login Failed", description: "Incorrect email/phone or password." });
-        throw error;
-    }
-  };
-
-  const logout = async () => {
-    await signOut(auth);
-    setUser(null);
-    setUserData(null);
-    setInvestments([]);
-    toast({ title: "Logged Out", description: "You have been successfully logged out." });
-  };
   
   const updateUserDataField = async (fields: Partial<UserData>) => {
       if (!user?.uid) return;
@@ -531,16 +456,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast({ title: "Withdrawal Request Submitted", description: "Your request is pending approval." });
   };
 
-  // These functions are now placeholders as admin functionality is removed.
-  // In a real app with roles, you would re-implement these on a secure backend.
-  const handleDepositRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
-      console.warn("handleDepositRequest is not implemented for non-admin users.");
-  };
-
-  const handleWithdrawalRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
-      console.warn("handleWithdrawalRequest is not implemented for non-admin users.");
-  };
-
   const contextValue: AuthContextType = {
     user,
     userData,
@@ -562,16 +477,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccountMode,
     getAssetById,
     toggleFavorite,
-    login,
-    signup,
-    logout,
     updateAvatar,
     addInvestment,
     sellInvestment,
     addDepositRequest,
     addWithdrawalRequest,
-    handleDepositRequest,
-    handleWithdrawalRequest,
   };
 
   return (

@@ -10,19 +10,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, LogOut, Sun, Moon, Languages } from "lucide-react";
+import { UserCircle, Sun, Moon, Languages } from "lucide-react";
 import { SidebarTrigger } from "./ui/sidebar";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { User } from "lucide-react";
 
 
 export function Header() {
-  const { user, userData, logout, avatarUrl, toggleCurrency } = useAuth();
-  const router = useRouter();
+  const { userData, avatarUrl, toggleCurrency } = useAuth();
   const [theme, setTheme] = useState("dark");
 
   useEffect(() => {
@@ -38,11 +36,6 @@ export function Header() {
     setTheme(newTheme);
     document.documentElement.className = newTheme;
     localStorage.setItem("theme", newTheme);
-  };
-
-  const handleLogout = () => {
-    logout();
-    router.push("/login");
   };
 
    const getInitials = (fullName: string | undefined) => {
@@ -93,11 +86,6 @@ export function Header() {
                       <span>Profile</span>
                   </DropdownMenuItem>
                 </Link>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>Logout</span>
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

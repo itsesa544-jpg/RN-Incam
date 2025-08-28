@@ -2,8 +2,6 @@
 "use client";
 
 import { useAuth } from "@/context/auth-context";
-import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
 import { Header } from "@/components/header";
 import { Icons } from "@/components/icons";
 import { SidebarNav } from "@/components/sidebar-nav";
@@ -19,6 +17,7 @@ import { Toaster } from "@/components/ui/toaster";
 import Link from "next/link";
 import { Home, PlusCircle, TrendingUp, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { usePathname } from "next/navigation";
 
 const bottomNavItems = [
     { href: "/", label: "Home", icon: Home },
@@ -53,16 +52,9 @@ function BottomNavBar() {
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
-    }
-  }, [user, loading, router]);
+  const { loading } = useAuth();
   
-  if (loading || !user) {
+  if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <div className="text-lg font-semibold">Loading...</div>
