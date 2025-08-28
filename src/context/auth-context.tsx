@@ -111,7 +111,6 @@ interface AuthContextType {
   user: AuthUser | null;
   userData: UserData | null;
   loading: boolean;
-  isAdmin: boolean;
   balance: number;
   userId: string;
   avatarUrl: string | null;
@@ -123,8 +122,6 @@ interface AuthContextType {
   accountMode: AccountMode;
   depositRequests: DepositRequest[];
   withdrawalRequests: WithdrawalRequest[];
-  allUsers: AllUsersInfo[];
-  allReferralStats: { identifier: string; stats: ReferralStats }[];
   currency: Currency;
   toggleCurrency: () => void;
   formatCurrency: (amount: number, currencyCode?: CurrencyCode) => string;
@@ -138,8 +135,8 @@ interface AuthContextType {
   addInvestment: (assetId: string, amount: number) => void;
   sellInvestment: (assetId: string) => void;
   addDepositRequest: (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
-  handleDepositRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
   addWithdrawalRequest: (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
+  handleDepositRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
   handleWithdrawalRequest: (requestId: string, newStatus: 'approved' | 'rejected') => void;
 }
 
@@ -185,12 +182,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
-  const [allUsers, setAllUsers] = useState<AllUsersInfo[]>([]);
-  const [allReferralStats, setAllReferralStats] = useState<{ identifier: string; stats: ReferralStats }[]>([]);
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Computed values from state
-  const isAdmin = userData?.emailOrPhone === '01792157184';
   const accountMode = userData?.accountMode || 'real';
   const balance = accountMode === 'real' ? (userData?.realBalance || 0) : (userData?.demoBalance || 0);
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
@@ -256,8 +250,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => unsubscribe();
     }, [user, accountMode]);
 
+    // Subscribe to user-specific deposit and withdrawal requests
+    useEffect(() => {
+        if (!user?.uid) {
+            setDepositRequests([]);
+            setWithdrawalRequests([]);
+            return;
+        }
 
-  // Subscribe to global data (assets, requests, all users) for admin or general use
+        const depositQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid));
+        const unsubDeposits = onSnapshot(depositQuery, (snapshot) => {
+            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DepositRequest));
+            setDepositRequests(requests);
+        });
+
+        const withdrawalQuery = query(collection(db, "withdrawalRequests"), where("userId", "==", user.uid));
+        const unsubWithdrawals = onSnapshot(withdrawalQuery, (snapshot) => {
+            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WithdrawalRequest));
+            setWithdrawalRequests(requests);
+        });
+
+        return () => {
+            unsubDeposits();
+            unsubWithdrawals();
+        };
+    }, [user]);
+
+
+  // Subscribe to global data (assets)
   useEffect(() => {
     const assetsDocRef = doc(db, "globals", "assets");
     const unsubAssets = onSnapshot(assetsDocRef, (doc) => {
@@ -269,52 +289,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAssets(initialAssets);
       }
     });
-    
-    // Admin-only subscriptions
-    let unsubDeposits = () => {}, unsubWithdrawals = () => {}, unsubUsers = () => {};
-
-    if (isAdmin) {
-        const depositQuery = query(collection(db, "depositRequests"));
-        unsubDeposits = onSnapshot(depositQuery, (snapshot) => {
-            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DepositRequest));
-            setDepositRequests(requests);
-        });
-
-        const withdrawalQuery = query(collection(db, "withdrawalRequests"));
-        unsubWithdrawals = onSnapshot(withdrawalQuery, (snapshot) => {
-            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WithdrawalRequest));
-            setWithdrawalRequests(requests);
-        });
-
-        const usersQuery = query(collection(db, "users"));
-        unsubUsers = onSnapshot(usersQuery, (snapshot) => {
-            const usersList = snapshot.docs.map(doc => {
-                const data = doc.data() as UserData;
-                return { id: doc.id, identifier: data.emailOrPhone, realBalance: data.realBalance };
-            });
-            setAllUsers(usersList);
-
-             const referralList = snapshot.docs.map(doc => {
-                const data = doc.data() as UserData;
-                return { identifier: data.emailOrPhone, stats: data.referralStats };
-             }).filter(ref => ref.stats.clicks > 0 || ref.stats.signups > 0);
-             setAllReferralStats(referralList);
-        });
-    } else {
-        // Clear admin-specific data if user is not admin
-        setDepositRequests([]);
-        setWithdrawalRequests([]);
-        setAllUsers([]);
-        setAllReferralStats([]);
-    }
 
     return () => {
         unsubAssets();
-        unsubDeposits();
-        unsubWithdrawals();
-        unsubUsers();
     };
-  }, [isAdmin]);
+  }, []);
 
   // Market simulation
   useEffect(() => {
@@ -536,26 +515,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await setDoc(doc(db, "depositRequests", id), newRequest);
     toast({ title: "Deposit Request Submitted", description: "Your request is pending approval." });
   };
-
-  const handleDepositRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
-      const requestDocRef = doc(db, "depositRequests", requestId);
-      const requestDoc = await getDoc(requestDocRef);
-      if (!requestDoc.exists()) return;
-      
-      const requestData = requestDoc.data() as DepositRequest;
-      const userDocRef = doc(db, "users", requestData.userId);
-
-      const batch = writeBatch(db);
-      batch.update(requestDocRef, { status: newStatus });
-      
-      if (newStatus === 'approved') {
-          batch.update(userDocRef, { realBalance: increment(requestData.amount) });
-      }
-
-      await batch.commit();
-      toast({ title: `Deposit ${newStatus}`, description: `Request from ${requestData.userIdentifier} has been ${newStatus}.` });
-  };
-
+  
   const addWithdrawalRequest = async (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
     if (!user || !userData) return;
     const id = `wd_${new Date().getTime()}_${user.uid}`;
@@ -571,40 +531,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast({ title: "Withdrawal Request Submitted", description: "Your request is pending approval." });
   };
 
-  const handleWithdrawalRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
-    const requestDocRef = doc(db, "withdrawalRequests", requestId);
-    const requestDoc = await getDoc(requestDocRef);
-    if (!requestDoc.exists()) return;
-
-    const requestData = requestDoc.data() as WithdrawalRequest;
-    const userDocRef = doc(db, "users", requestData.userId);
-    const userSnap = await getDoc(userDocRef);
-    if(!userSnap.exists()) return;
-    const currentBalance = userSnap.data().realBalance;
-
-
-    const batch = writeBatch(db);
-    batch.update(requestDocRef, { status: newStatus });
-    
-    if (newStatus === 'approved') {
-        if(currentBalance >= requestData.amount){
-             batch.update(userDocRef, { realBalance: increment(-requestData.amount) });
-        } else {
-            toast({variant: "destructive", title: "Action Failed", description: "User has insufficient balance for this withdrawal."});
-            batch.update(requestDocRef, { status: 'rejected' });
-        }
-    }
-
-    await batch.commit();
-    toast({ title: `Withdrawal ${newStatus}`, description: `Request from ${requestData.userIdentifier} has been ${newStatus}.` });
+  // These functions are now placeholders as admin functionality is removed.
+  // In a real app with roles, you would re-implement these on a secure backend.
+  const handleDepositRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
+      console.warn("handleDepositRequest is not implemented for non-admin users.");
   };
 
+  const handleWithdrawalRequest = async (requestId: string, newStatus: 'approved' | 'rejected') => {
+      console.warn("handleWithdrawalRequest is not implemented for non-admin users.");
+  };
 
   const contextValue: AuthContextType = {
     user,
     userData,
     loading,
-    isAdmin,
     balance,
     userId,
     avatarUrl,
@@ -616,8 +556,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accountMode,
     depositRequests,
     withdrawalRequests,
-    allUsers,
-    allReferralStats,
     currency,
     toggleCurrency,
     formatCurrency,
@@ -631,8 +569,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     addInvestment,
     sellInvestment,
     addDepositRequest,
-    handleDepositRequest,
     addWithdrawalRequest,
+    handleDepositRequest,
     handleWithdrawalRequest,
   };
 
@@ -650,6 +588,3 @@ export function useAuth() {
   }
   return context;
 }
-
-
-    

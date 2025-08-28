@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, LogOut, Sun, Moon, Languages, Shield } from "lucide-react";
+import { UserCircle, LogOut, Sun, Moon, Languages } from "lucide-react";
 import { SidebarTrigger } from "./ui/sidebar";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
@@ -21,7 +21,7 @@ import { User } from "lucide-react";
 
 
 export function Header() {
-  const { user, userData, logout, avatarUrl, toggleCurrency, isAdmin } = useAuth();
+  const { user, userData, logout, avatarUrl, toggleCurrency } = useAuth();
   const router = useRouter();
   const [theme, setTheme] = useState("dark");
 
@@ -64,15 +64,6 @@ export function Header() {
                 <span className="sr-only">Toggle Currency</span>
             </Button>
             
-            {isAdmin && (
-               <Link href="/admin">
-                <Button variant="outline" size="icon">
-                    <Shield className="h-[1.2rem] w-[1.2rem]" />
-                    <span className="sr-only">Admin Panel</span>
-                </Button>
-               </Link>
-            )}
-
             <Button variant="outline" size="icon" onClick={toggleTheme}>
               <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
               <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
@@ -115,5 +106,3 @@ export function Header() {
     </>
   );
 }
-
-    

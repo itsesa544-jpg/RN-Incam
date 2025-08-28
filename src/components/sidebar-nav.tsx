@@ -17,7 +17,6 @@ import {
   LandPlot,
   Briefcase,
   TrendingUp,
-  Shield,
   MessageSquare,
 } from "lucide-react";
 

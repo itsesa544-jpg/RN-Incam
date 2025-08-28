@@ -1,42 +1,41 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if a user is an admin by checking their phone number
-    function isAdmin() {
-      // Get the user document from the users collection based on the authenticated user's ID
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
-      // Check if the emailOrPhone field in the user's document matches the admin's phone number
-      return userDoc.data.emailOrPhone == '01792157184';
+    
+    // Helper function to check if a user is authenticated
+    function isSignedIn() {
+      return request.auth != null;
     }
-
-    // Users can only read/write their own document
+    
+    // Users can read/write their own data
     match /users/{userId} {
-      // Allow get to check for admin role, allow read/update for the user themselves
-      allow get: if request.auth != null;
-      allow list, create, update, delete: if request.auth.uid == userId;
+      allow read, update: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn();
+    }
+    
+    // Authenticated users can read global data like assets
+    match /globals/assets {
+      allow read: if isSignedIn();
+      // Writing to globals should be restricted, e.g., to an admin role in a secure setup
+      allow write: if false; 
+    }
+    
+    // Users can create their own deposit/withdrawal requests
+    match /depositRequests/{requestId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if false; // Should be handled by backend/admins
+    }
+    
+    match /withdrawalRequests/{requestId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if false; // Should be handled by backend/admins
     }
 
     // Users can manage their own investments
-    match /users/{userId}/{collection}/{investmentId} {
-      allow read, write, delete: if request.auth.uid == userId;
-    }
-
-    // Authenticated users can read global assets, only admin can write
-    match /globals/assets {
-      allow read: if request.auth != null;
-      allow write: if isAdmin();
-    }
-
-    // Rules for deposit and withdrawal requests
-    match /{collection}/{requestId} {
-      // Users can create their own requests
-      allow create: if request.auth.uid == request.resource.data.userId;
-      // Users can read their own requests, admin can read all
-      allow read: if request.auth.uid == resource.data.userId || isAdmin();
-       // Only admin can update the status of requests
-      allow update: if isAdmin();
+    match /users/{userId}/{accountMode}Investments/{assetId} {
+      allow read, write, delete: if isSignedIn() && request.auth.uid == userId;
     }
   }
 }
