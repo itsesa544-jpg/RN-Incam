@@ -113,10 +113,27 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Initial data for assets
 const initialAssetData = {
-    "Currencies": [{ id: "C1", name: "EUR/USD" }],
-    "Crypto": [{ id: "CR1", name: "BTC/USD" }],
-    "Commodities": [{ id: "CO1", name: "Gold (XAU/USD)" }],
-    "Stocks": [{ id: "S1", name: "Apple (AAPL)" }],
+    "Currencies": [
+        { id: "C1", name: "EUR/USD" },
+        { id: "C2", name: "GBP/USD" },
+        { id: "C3", name: "USD/JPY" }
+    ],
+    "Crypto": [
+        { id: "CR1", name: "BTC/USD" },
+        { id: "CR2", name: "ETH/USD" },
+        { id: "CR3", name: "SOL/USD" }
+    ],
+    "Commodities": [
+        { id: "CO1", name: "Gold (XAU/USD)" },
+        { id: "CO2", name: "Silver (XAG/USD)" },
+        { id: "CO3", name: "Oil (WTI)" }
+    ],
+    "Stocks": [
+        { id: "S1", name: "Apple (AAPL)" },
+        { id: "S2", name: "Google (GOOGL)" },
+        { id: "S3", name: "Amazon (AMZN)" },
+        { id: "S4", name: "Tesla (TSLA)" }
+    ],
 };
 
 const generateInitialAssets = (): Asset[] => {
@@ -124,7 +141,7 @@ const generateInitialAssets = (): Asset[] => {
         assets.map(assetInfo => ({
             ...assetInfo,
             category: category as Asset['category'],
-            price: Math.random() * 9 + 1, // Price between 1 and 10
+            price: Math.random() * 999 + 1,
             change: (Math.random() - 0.5) * 5,
             favorite: false,
         }))
