@@ -121,25 +121,25 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // Initial data for assets
 const initialAssetData = {
     "Currencies": [
-        { id: "C1", name: "EUR/USD" },
-        { id: "C2", name: "GBP/USD" },
-        { id: "C3", name: "USD/JPY" }
+        { id: "C1", name: "EUR/USD", price: 30 },
+        { id: "C2", name: "GBP/USD", price: 15 },
+        { id: "C3", name: "USD/JPY", price: 10 }
     ],
     "Crypto": [
-        { id: "CR1", name: "BTC/USD" },
-        { id: "CR2", name: "ETH/USD" },
-        { id: "CR3", name: "SOL/USD" }
+        { id: "CR1", name: "BTC/USD", price: 30 },
+        { id: "CR2", name: "ETH/USD", price: 15 },
+        { id: "CR3", name: "SOL/USD", price: 10 }
     ],
     "Commodities": [
-        { id: "CO1", name: "Gold (XAU/USD)" },
-        { id: "CO2", name: "Silver (XAG/USD)" },
-        { id: "CO3", name: "Oil (WTI)" }
+        { id: "CO1", name: "Gold (XAU/USD)", price: 30 },
+        { id: "CO2", name: "Silver (XAG/USD)", price: 15 },
+        { id: "CO3", name: "Oil (WTI)", price: 10 }
     ],
     "Stocks": [
-        { id: "S1", name: "Apple (AAPL)" },
-        { id: "S2", name: "Google (GOOGL)" },
-        { id: "S3", name: "Amazon (AMZN)" },
-        { id: "S4", name: "Tesla (TSLA)" }
+        { id: "S1", name: "Apple (AAPL)", price: 30 },
+        { id: "S2", name: "Google (GOOGL)", price: 15 },
+        { id: "S3", name: "Amazon (AMZN)", price: 10 },
+        { id: "S4", name: "Tesla (TSLA)", price: 10 }
     ],
 };
 
@@ -148,7 +148,6 @@ const generateInitialAssets = (): Asset[] => {
         assets.map(assetInfo => ({
             ...assetInfo,
             category: category as Asset['category'],
-            price: Math.random() * 999 + 1,
             change: (Math.random() - 0.5) * 5,
             favorite: false,
         }))
