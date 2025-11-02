@@ -153,7 +153,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [userData, setUserData] = useState<UserData | null>(null);
-  const [loading, setLoading] = useState(true);
   
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [dailyProfit, setDailyProfit] = useState<number>(0);
@@ -179,7 +178,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userDocRef = doc(db, "users", defaultUserId);
 
     const setupDefaultUser = async () => {
-        setLoading(true);
         const docSnap = await getDoc(userDocRef);
         if (!docSnap.exists()) {
             const defaultUserData: UserData = {
@@ -201,7 +199,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         // Mock a user object for components that expect it
         setUser({ uid: defaultUserId } as AuthUser);
-        setLoading(false);
     };
 
     setupDefaultUser();
@@ -350,7 +347,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const updateAvatar = async (file: File) => {
     if (!user) return;
-    setLoading(true);
     const storageRef = ref(storage, `avatars/${user.uid}/${file.name}`);
     try {
         const snapshot = await uploadBytes(storageRef, file);
@@ -360,8 +356,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
         console.error("Avatar upload error:", error);
         toast({ variant: "destructive", title: "Upload Failed", description: "Could not update your profile picture." });
-    } finally {
-        setLoading(false);
     }
   };
 
@@ -459,7 +453,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const contextValue: AuthContextType = {
     user,
     userData,
-    loading,
+    loading: !userData, // Loading is true until userData is available
     balance,
     userId,
     avatarUrl,
