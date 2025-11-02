@@ -90,6 +90,7 @@ interface AuthContextType {
   withdrawalRequests: WithdrawalRequest[];
   currency: Currency;
   isAdmin: boolean;
+  isAdminAuthenticated: boolean;
   allUsers: UserData[];
   allDepositRequests: DepositRequest[];
   allWithdrawalRequests: WithdrawalRequest[];
@@ -105,6 +106,7 @@ interface AuthContextType {
   addWithdrawalRequest: (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
   handleDepositRequest: (id: string, status: 'approved' | 'rejected') => void;
   handleWithdrawalRequest: (id: string, status: 'approved' | 'rejected') => void;
+  authenticateAdmin: (password: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -165,6 +167,7 @@ const mockWithdrawalRequests: WithdrawalRequest[] = [
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
+  const adminPassword = "Mdesa1111";
   
   const [userData, setUserData] = useState<UserData | null>(null);
   const [allUsers, setAllUsers] = useState<UserData[]>(mockUsers);
@@ -177,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
 
   // Admin states
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
   const [allDepositRequests, setAllDepositRequests] = useState<DepositRequest[]>(mockDepositRequests);
   const [allWithdrawalRequests, setAllWithdrawalRequests] = useState<WithdrawalRequest[]>(mockWithdrawalRequests);
 
@@ -393,7 +397,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setAllWithdrawalRequests(prev => prev.map(r => r.id === id ? {...r, status} : r));
     toast({ title: `Withdrawal ${status}`});
-  }
+  };
+
+  const authenticateAdmin = (password: string): boolean => {
+    if (password === adminPassword) {
+      setIsAdminAuthenticated(true);
+      return true;
+    }
+    return false;
+  };
 
   const contextValue: AuthContextType = {
     userData,
@@ -410,6 +422,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     withdrawalRequests,
     currency,
     isAdmin,
+    isAdminAuthenticated,
     allUsers,
     allDepositRequests,
     allWithdrawalRequests,
@@ -425,6 +438,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     addWithdrawalRequest,
     handleDepositRequest,
     handleWithdrawalRequest,
+    authenticateAdmin,
   };
 
   return (

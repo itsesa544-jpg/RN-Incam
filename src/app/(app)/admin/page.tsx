@@ -3,12 +3,15 @@
 
 import React, { useState } from "react";
 import { useAuth } from "@/context/auth-context";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Check, X, Users, ArrowDown, ArrowUp } from "lucide-react";
+import { Check, X, Users, ArrowDown, ArrowUp, KeyRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 
 const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } = {
   approved: "default",
@@ -18,7 +21,9 @@ const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } 
 
 export default function AdminPage() {
   const { 
-    isAdmin, 
+    isAdmin,
+    isAdminAuthenticated,
+    authenticateAdmin,
     allUsers, 
     allDepositRequests, 
     allWithdrawalRequests, 
@@ -26,11 +31,55 @@ export default function AdminPage() {
     handleWithdrawalRequest,
     formatCurrency
   } = useAuth();
+  const { toast } = useToast();
+  const [password, setPassword] = useState("");
+
+  const handleAdminLogin = () => {
+    if (authenticateAdmin(password)) {
+      toast({ title: "Admin Access Granted" });
+    } else {
+      toast({ variant: "destructive", title: "Incorrect Password" });
+    }
+  };
   
   if (!isAdmin) {
     return (
       <div className="flex items-center justify-center h-full">
         <p>You do not have permission to view this page.</p>
+      </div>
+    );
+  }
+
+  if (!isAdminAuthenticated) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Card className="w-full max-w-sm">
+          <CardHeader>
+            <CardTitle className="text-2xl">Admin Authentication</CardTitle>
+            <CardDescription>
+              Please enter the admin password to access the panel.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  id="password" 
+                  type="password" 
+                  className="pl-10"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAdminLogin()}
+                />
+              </div>
+            </div>
+          </CardContent>
+          <CardFooter>
+            <Button className="w-full" onClick={handleAdminLogin}>Unlock</Button>
+          </CardFooter>
+        </Card>
       </div>
     );
   }
