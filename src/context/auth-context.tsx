@@ -178,7 +178,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Computed values from state
-  const isAdmin = userData?.emailOrPhone === 'admin@example.com'; // Replace with your admin's email
+  const isAdmin = userData?.emailOrPhone === 'mdesarwerhossain@gmail.com'; // Replace with your admin's email
   const accountMode = userData?.accountMode || 'real';
   const balance = accountMode === 'real' ? (userData?.realBalance || 0) : (userData?.demoBalance || 0);
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
@@ -268,9 +268,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const now = new Date();
     const totalProfit = investments.reduce((acc, investment) => {
         const purchaseDate = new Date(investment.purchaseDate);
-        const minutesElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60);
-        const profitPerMinute = (investment.amount * 0.10) / (24 * 60); // 10% daily return
-        return acc + (minutesElapsed * profitPerMinute);
+        const hoursElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60);
+        // 10% profit over 24 hours.
+        const profitPerHour = (investment.amount * 0.10) / 24;
+        const currentProfit = hoursElapsed * profitPerHour;
+        return acc + currentProfit;
     }, 0);
     setDailyProfit(totalProfit);
   }, [investments]);
@@ -363,9 +365,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     const now = new Date();
     const purchaseDate = new Date(investment.purchaseDate);
-    const minutesElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60);
-    const profitPerMinute = (investment.amount * 0.10) / (24 * 60);
-    const profit = minutesElapsed * profitPerMinute;
+    const hoursElapsed = (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60);
+    const profitPerHour = (investment.amount * 0.10) / 24;
+    const profit = hoursElapsed * profitPerHour;
     const amountToReturn = investment.amount + profit;
 
     const balanceField = accountMode === 'real' ? 'realBalance' : 'demoBalance';

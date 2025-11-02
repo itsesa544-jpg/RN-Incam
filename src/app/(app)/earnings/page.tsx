@@ -11,7 +11,9 @@ export default function EarningsPage() {
   const { investments, dailyProfit, totalInvested, formatCurrency } = useAuth();
 
   const getEarningForInvestment = (investment: Investment) => {
-    const dailyReturnRate = 0.10;
+    // This function now calculates the earning based on a 10% daily return rate.
+    // The actual profit is calculated live in the context, but this shows the daily potential.
+    const dailyReturnRate = 0.10; // 10%
     return investment.amount * dailyReturnRate;
   };
 
@@ -21,7 +23,7 @@ export default function EarningsPage() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Daily Earnings</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Accrued Earnings</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
@@ -29,7 +31,7 @@ export default function EarningsPage() {
                 + {formatCurrency(dailyProfit)}
             </div>
             <p className="text-xs text-muted-foreground">
-                Based on your total investment of {formatCurrency(totalInvested)}
+                Based on your total investment of {formatCurrency(totalInvested)} at 10% daily.
             </p>
         </CardContent>
       </Card>
@@ -38,7 +40,7 @@ export default function EarningsPage() {
         <CardHeader>
           <CardTitle>Earnings by Asset</CardTitle>
           <CardDescription>
-            This is an estimate of your daily earnings from each investment.
+            This is an estimate of your daily earnings (10% of invested amount) from each asset.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -48,7 +50,7 @@ export default function EarningsPage() {
                 <TableRow>
                   <TableHead>Asset</TableHead>
                   <TableHead>Invested Amount</TableHead>
-                  <TableHead className="text-right">Estimated Daily Earning</TableHead>
+                  <TableHead className="text-right">Potential Daily Earning</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
