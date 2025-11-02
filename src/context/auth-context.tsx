@@ -146,7 +146,7 @@ const mockUsers: UserData[] = [
         uid: "user-2",
         fullName: "Jane Doe",
         emailOrPhone: "jane@example.com",
-        realBalance: 5000,
+        realBalance: 0,
         demoBalance: 10000,
         avatarUrl: "",
         referralStats: { clicks: 10, signups: 2 },
