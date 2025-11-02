@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
@@ -121,25 +122,36 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // Initial data for assets
 const initialAssetData = {
     "Currencies": [
-        { id: "C1", name: "EUR/USD", price: 30 },
-        { id: "C2", name: "GBP/USD", price: 15 },
-        { id: "C3", name: "USD/JPY", price: 10 }
-    ],
-    "Crypto": [
-        { id: "CR1", name: "BTC/USD", price: 30 },
-        { id: "CR2", name: "ETH/USD", price: 15 },
-        { id: "CR3", name: "SOL/USD", price: 10 }
-    ],
-    "Commodities": [
-        { id: "CO1", name: "Gold (XAU/USD)", price: 30 },
-        { id: "CO2", name: "Silver (XAG/USD)", price: 15 },
-        { id: "CO3", name: "Oil (WTI)", price: 10 }
-    ],
-    "Stocks": [
-        { id: "S1", name: "Apple (AAPL)", price: 30 },
-        { id: "S2", name: "Google (GOOGL)", price: 15 },
-        { id: "S3", name: "Amazon (AMZN)", price: 10 },
-        { id: "S4", name: "Tesla (TSLA)", price: 10 }
+        { id: "C1", name: "JPY/USD", price: 30 },
+        { id: "C2", name: "CNY/USD", price: 15 },
+        { id: "C3", name: "HKD/USD", price: 10 },
+        { id: "C4", name: "SGD/USD", price: 30 },
+        { id: "C5", name: "INR/USD", price: 15 },
+        { id: "C6", name: "KRW/USD", price: 10 },
+        { id: "C7", name: "MYR/USD", price: 30 },
+        { id: "C8", name: "THB/USD", price: 15 },
+        { id: "C9", name: "IDR/USD", price: 10 },
+        { id: "C10", name: "PHP/USD", price: 30 },
+        { id: "C11", name: "VND/USD", price: 15 },
+        { id: "C12", name: "PKR/USD", price: 10 },
+        { id: "C13", name: "BDT/USD", price: 30 },
+        { id: "C14", name: "AED/USD", price: 15 },
+        { id: "C15", name: "SAR/USD", price: 10 },
+        { id: "C16", name: "EUR/USD", price: 30 },
+        { id: "C17", name: "GBP/USD", price: 15 },
+        { id: "C18", name: "USD/CHF", price: 10 },
+        { id: "C19", name: "USD/CAD", price: 30 },
+        { id: "C20", name: "AUD/USD", price: 15 },
+        { id: "C21", name: "NZD/USD", price: 10 },
+        { id: "C22", name: "EUR/GBP", price: 30 },
+        { id: "C23", name: "EUR/JPY", price: 15 },
+        { id: "C24", name: "GBP/JPY", price: 10 },
+        { id: "C25", name: "USD/BRL", price: 30 },
+        { id: "C26", name: "USD/ZAR", price: 15 },
+        { id: "C27", name: "USD/TRY", price: 10 },
+        { id: "C28", name: "EUR/CAD", price: 30 },
+        { id: "C29", name: "USD/MXN", price: 15 },
+        { id: "C30", name: "USD/RUB", price: 10 }
     ],
 };
 

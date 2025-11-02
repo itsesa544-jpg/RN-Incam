@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useState, useMemo } from 'react';
@@ -16,7 +17,7 @@ export default function SharesPage() {
     const { assets, toggleFavorite, formatCurrency } = useAuth();
     const router = useRouter();
     const [searchTerm, setSearchTerm] = useState('');
-    const [activeTab, setActiveTab] = useState<Category>('Stocks');
+    const [activeTab, setActiveTab] = useState<Category>('Currencies');
     const [showFavorites, setShowFavorites] = useState(false);
 
     const filteredAssets = useMemo(() => {
@@ -87,44 +88,35 @@ export default function SharesPage() {
                 <p className="text-muted-foreground">Choose an asset to start investing.</p>
             </div>
 
-            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as Category)}>
-                <TabsList className="grid w-full grid-cols-4">
-                    <TabsTrigger value="Currencies">Currencies</TabsTrigger>
-                    <TabsTrigger value="Crypto">Crypto</TabsTrigger>
-                    <TabsTrigger value="Commodities">Commodities</TabsTrigger>
-                    <TabsTrigger value="Stocks">Stocks</TabsTrigger>
-                </TabsList>
-                
-                <div className="mt-4 flex gap-2">
-                    <Button 
-                        variant={showFavorites ? "default" : "outline"} 
-                        size="icon" 
-                        className="shrink-0"
-                        onClick={() => setShowFavorites(!showFavorites)}
-                    >
-                        <Star className={cn("h-4 w-4", showFavorites && "fill-yellow-400 text-white")} />
-                    </Button>
-                    <div className="relative w-full">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            placeholder="Search" 
-                            className="pl-10"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
+            <div className="mt-4 flex gap-2">
+                <Button 
+                    variant={showFavorites ? "default" : "outline"} 
+                    size="icon" 
+                    className="shrink-0"
+                    onClick={() => setShowFavorites(!showFavorites)}
+                >
+                    <Star className={cn("h-4 w-4", showFavorites && "fill-yellow-400 text-white")} />
+                </Button>
+                <div className="relative w-full">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search for currencies..." 
+                        className="pl-10"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
                 </div>
+            </div>
 
-                <div className="mt-4">
-                    {filteredAssets.length > 0 ? (
-                        renderAssetList(filteredAssets)
-                    ) : (
-                        <div className="text-center py-10 text-muted-foreground">
-                            <p>No assets found.</p>
-                        </div>
-                    )}
-                </div>
-            </Tabs>
+            <div className="mt-4">
+                {filteredAssets.length > 0 ? (
+                    renderAssetList(filteredAssets)
+                ) : (
+                    <div className="text-center py-10 text-muted-foreground">
+                        <p>No assets found.</p>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }
