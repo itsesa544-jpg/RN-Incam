@@ -18,7 +18,9 @@ import {
   Briefcase,
   TrendingUp,
   MessageSquare,
+  Shield
 } from "lucide-react";
+import { useAuth } from "@/context/auth-context";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -32,8 +34,13 @@ const navItems = [
   { href: "/profile", label: "Profile", icon: User },
 ];
 
+const adminNavItems = [
+    { href: "/admin", label: "Admin", icon: Shield },
+]
+
 export function SidebarNav() {
   const pathname = usePathname();
+  const { isAdmin } = useAuth();
 
   const isActive = (href: string) => {
     // Exact match for home page
@@ -60,6 +67,22 @@ export function SidebarNav() {
               </div>
             </SidebarMenuButton>
           </Link>
+        </SidebarMenuItem>
+      ))}
+      {isAdmin && adminNavItems.map((item) => (
+        <SidebarMenuItem key={item.href}>
+            <Link href={item.href}>
+                <SidebarMenuButton
+                asChild
+                isActive={isActive(item.href)}
+                tooltip={item.label}
+                >
+                <div>
+                    <item.icon />
+                    <span>{item.label}</span>
+                </div>
+                </SidebarMenuButton>
+            </Link>
         </SidebarMenuItem>
       ))}
     </SidebarMenu>

@@ -60,12 +60,6 @@ export interface WithdrawalRequest {
   date: string; // ISO string
 }
 
-export interface AllUsersInfo {
-    id: string;
-    identifier: string;
-    realBalance: number;
-}
-
 // Types for context
 type AccountMode = 'real' | 'demo';
 type CurrencyCode = 'BDT' | 'USD';
@@ -95,6 +89,10 @@ interface AuthContextType {
   depositRequests: DepositRequest[];
   withdrawalRequests: WithdrawalRequest[];
   currency: Currency;
+  isAdmin: boolean;
+  allUsers: UserData[];
+  allDepositRequests: DepositRequest[];
+  allWithdrawalRequests: WithdrawalRequest[];
   toggleCurrency: () => void;
   formatCurrency: (amount: number, currencyCode?: CurrencyCode) => string;
   setAccountMode: (mode: AccountMode) => void;
@@ -105,6 +103,8 @@ interface AuthContextType {
   sellInvestment: (assetId: string) => void;
   addDepositRequest: (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
   addWithdrawalRequest: (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => void;
+  handleDepositRequest: (id: string, status: 'approved' | 'rejected') => void;
+  handleWithdrawalRequest: (id: string, status: 'approved' | 'rejected') => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -129,11 +129,45 @@ const generateInitialAssets = (): Asset[] => {
     );
 };
 
+// Mock Data for Admin
+const mockUsers: UserData[] = [
+    {
+        uid: "default-user",
+        fullName: "Admin User",
+        emailOrPhone: "admin@example.com",
+        realBalance: 100000,
+        demoBalance: 50000,
+        avatarUrl: "",
+        referralStats: { clicks: 150, signups: 25 },
+        accountMode: 'real',
+        currency: 'BDT',
+    },
+    {
+        uid: "user-2",
+        fullName: "Jane Doe",
+        emailOrPhone: "jane@example.com",
+        realBalance: 5000,
+        demoBalance: 10000,
+        avatarUrl: "",
+        referralStats: { clicks: 10, signups: 2 },
+        accountMode: 'real',
+        currency: 'BDT',
+    }
+];
+
+const mockDepositRequests: DepositRequest[] = [
+    { id: 'dep1', userId: 'user-2', userIdentifier: 'jane@example.com', amount: 500, method: 'bKash', transactionId: 'TRX12345', status: 'pending', date: new Date().toISOString() }
+];
+
+const mockWithdrawalRequests: WithdrawalRequest[] = [
+    { id: 'wd1', userId: 'user-2', userIdentifier: 'jane@example.com', amount: 200, method: 'Nagad', accountNumber: '01712345678', status: 'pending', date: new Date().toISOString() }
+]
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   
   const [userData, setUserData] = useState<UserData | null>(null);
+  const [allUsers, setAllUsers] = useState<UserData[]>(mockUsers);
   
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [dailyProfit, setDailyProfit] = useState<number>(0);
@@ -141,9 +175,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [assets, setAssets] = useState<Asset[]>(generateInitialAssets());
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
+
+  // Admin states
+  const [allDepositRequests, setAllDepositRequests] = useState<DepositRequest[]>(mockDepositRequests);
+  const [allWithdrawalRequests, setAllWithdrawalRequests] = useState<WithdrawalRequest[]>(mockWithdrawalRequests);
+
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Computed values from state
+  const isAdmin = userData?.emailOrPhone === 'admin@example.com';
   const accountMode = userData?.accountMode || 'real';
   const balance = accountMode === 'real' ? (userData?.realBalance || 0) : (userData?.demoBalance || 0);
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
@@ -153,21 +193,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userId = userData?.uid || "default-user";
 
 
-  // Initialize a default user since there's no auth
+  // Initialize a default user
   useEffect(() => {
-    const defaultUserData: UserData = {
-        uid: "default-user",
-        fullName: "Guest User",
-        emailOrPhone: "guest@example.com",
-        realBalance: 10000,
-        demoBalance: 50000,
-        avatarUrl: "",
-        referralStats: { clicks: 0, signups: 0 },
-        accountMode: 'real',
-        currency: 'BDT',
-    };
-    setUserData(defaultUserData);
-  }, []);
+    // For this standalone version, we'll set the first mock user as the current user.
+    // This user is the admin.
+    const defaultUser = allUsers.find(u => u.uid === "default-user");
+    if (defaultUser) {
+        setUserData(defaultUser);
+    }
+  }, [allUsers]);
 
 
   // Market simulation
@@ -298,13 +332,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ...request,
     };
     setDepositRequests(prev => [...prev, newRequest]);
-    // In a real app, this would be an admin action, here we just approve it for demo.
-    setTimeout(() => {
-        setDepositRequests(prev => prev.map(r => r.id === id ? {...r, status: 'approved'} : r));
-        const balanceField = accountMode === 'real' ? 'realBalance' : 'demoBalance';
-        updateUserDataField({ [balanceField]: balance + request.amount });
-        toast({ title: "Deposit Approved", description: `Your balance has been updated.` });
-    }, 5000);
+    // Also add to admin's list for management
+    setAllDepositRequests(prev => [...prev, newRequest]);
+    
     toast({ title: "Deposit Request Submitted", description: "Your request is pending approval." });
   };
   
@@ -320,8 +350,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ...request,
     };
     setWithdrawalRequests(prev => [...prev, newRequest]);
+    // Also add to admin's list for management
+    setAllWithdrawalRequests(prev => [...prev, newRequest]);
     toast({ title: "Withdrawal Request Submitted", description: "Your request is pending approval." });
   };
+
+  const handleDepositRequest = (id: string, status: 'approved' | 'rejected') => {
+    const request = allDepositRequests.find(r => r.id === id);
+    if (!request) return;
+
+    if (status === 'approved') {
+        setAllUsers(prevUsers => prevUsers.map(user => 
+            user.uid === request.userId 
+            ? { ...user, realBalance: user.realBalance + request.amount } 
+            : user
+        ));
+    }
+    
+    setAllDepositRequests(prev => prev.map(r => r.id === id ? {...r, status} : r));
+    toast({ title: `Deposit ${status}`});
+  }
+
+  const handleWithdrawalRequest = (id: string, status: 'approved' | 'rejected') => {
+    const request = allWithdrawalRequests.find(r => r.id === id);
+    if (!request) return;
+    
+    const user = allUsers.find(u => u.uid === request.userId);
+    if (!user) return;
+    
+    if (status === 'approved') {
+        if (user.realBalance < request.amount) {
+            toast({ variant: 'destructive', title: "Insufficient funds to approve." });
+            setAllWithdrawalRequests(prev => prev.map(r => r.id === id ? {...r, status: 'rejected'} : r));
+            return;
+        }
+        setAllUsers(prevUsers => prevUsers.map(u => 
+            u.uid === request.userId 
+            ? { ...u, realBalance: u.realBalance - request.amount } 
+            : u
+        ));
+    }
+
+    setAllWithdrawalRequests(prev => prev.map(r => r.id === id ? {...r, status} : r));
+    toast({ title: `Withdrawal ${status}`});
+  }
 
   const contextValue: AuthContextType = {
     userData,
@@ -337,6 +409,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     depositRequests,
     withdrawalRequests,
     currency,
+    isAdmin,
+    allUsers,
+    allDepositRequests,
+    allWithdrawalRequests,
     toggleCurrency,
     formatCurrency,
     setAccountMode,
@@ -347,6 +423,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sellInvestment,
     addDepositRequest,
     addWithdrawalRequest,
+    handleDepositRequest,
+    handleWithdrawalRequest,
   };
 
   return (
