@@ -18,7 +18,7 @@ import {
   Briefcase,
   TrendingUp,
   MessageSquare,
-  Shield
+  Link as LinkIcon
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 
@@ -35,7 +35,7 @@ const navItems = [
 ];
 
 const adminNavItems = [
-    { href: "/admin", label: "Admin", icon: Shield },
+    { href: "/admin", label: "Admin", icon: LinkIcon },
 ]
 
 export function SidebarNav() {
