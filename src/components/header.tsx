@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
-import { UserCircle, Sun, Moon, Languages, Shield } from "lucide-react";
+import { UserCircle, Sun, Moon, Languages, Shield, LogOut } from "lucide-react";
 import { SidebarTrigger } from "./ui/sidebar";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/auth-context";
@@ -20,7 +20,7 @@ import { User } from "lucide-react";
 
 
 export function Header() {
-  const { userData, avatarUrl, toggleCurrency, isAdmin } = useAuth();
+  const { userData, avatarUrl, toggleCurrency, isAdmin, logout } = useAuth();
   const [theme, setTheme] = useState("dark");
 
   useEffect(() => {
@@ -94,6 +94,11 @@ export function Header() {
                     </DropdownMenuItem>
                   </Link>
                 )}
+                <DropdownMenuSeparator />
+                 <DropdownMenuItem onClick={logout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Logout</span>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

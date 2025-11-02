@@ -16,7 +16,10 @@ import { Toaster } from "@/components/ui/toaster";
 import Link from "next/link";
 import { Home, PlusCircle, TrendingUp, User } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
+import { useEffect } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const bottomNavItems = [
     { href: "/", label: "Home", icon: Home },
@@ -50,7 +53,31 @@ function BottomNavBar() {
     )
 }
 
+function AppLoadingScreen() {
+    return (
+        <div className="flex items-center justify-center h-screen">
+            <div className="flex flex-col items-center gap-4">
+                <Icons.logo className="size-12 animate-pulse" />
+                <p className="text-muted-foreground">Loading App...</p>
+            </div>
+        </div>
+    )
+}
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { userData, loading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && !userData) {
+      router.push('/login');
+    }
+  }, [loading, userData, router]);
+
+  if (loading || !userData) {
+    return <AppLoadingScreen />;
+  }
+  
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon" variant="inset" className="hidden md:block">

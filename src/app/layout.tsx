@@ -1,4 +1,5 @@
 
+"use client";
 import type { Metadata } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,10 +11,10 @@ const inter = Inter({
   variable: "--font-sans" 
 });
 
-export const metadata: Metadata = {
-  title: "TikTok Bangla Booster",
-  description: "Boost your TikTok presence in Bangladesh.",
-};
+// export const metadata: Metadata = {
+//   title: "TikTok Bangla Booster",
+//   description: "Boost your TikTok presence in Bangladesh.",
+// };
 
 export default function RootLayout({
   children,

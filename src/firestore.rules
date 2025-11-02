@@ -11,12 +11,20 @@ service cloud.firestore {
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
+
+    function isAdmin() {
+      // Check if the user's email is the admin email.
+      // This requires a read from the users collection.
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.emailOrPhone == 'admin@example.com';
+    }
     
     match /users/{userId} {
-      // Allow user creation by anyone (for signup)
-      allow create: if true;
+      // Allow user creation by authenticated users for their own document
+      allow create: if isSignedIn() && isOwner(userId);
       // Allow users to get and update their own document
       allow get, update: if isSignedIn() && isOwner(userId);
+      // Admin can read/write any user document
+      allow read, write: if isSignedIn() && isAdmin();
     }
 
     match /globals/{document} {
@@ -26,12 +34,12 @@ service cloud.firestore {
 
     match /depositRequests/{requestId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && isOwner(resource.data.userId);
+      allow read, update: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
     }
 
     match /withdrawalRequests/{requestId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && isOwner(resource.data.userId);
+      allow read, update: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
     }
     
     // Investments are a subcollection of users

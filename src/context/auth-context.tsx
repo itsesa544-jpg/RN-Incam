@@ -3,6 +3,10 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { auth, db, storage } from "@/lib/firebase";
+import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, User as FirebaseUser } from "firebase/auth";
+import { doc, getDoc, setDoc, updateDoc, collection, getDocs, writeBatch } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 // Data structure interfaces
 export interface UserData {
@@ -77,6 +81,7 @@ const currencies: Record<CurrencyCode, Currency> = {
 
 interface AuthContextType {
   userData: UserData | null;
+  loading: boolean;
   balance: number;
   userId: string;
   avatarUrl: string | null;
@@ -94,6 +99,8 @@ interface AuthContextType {
   allUsers: UserData[];
   allDepositRequests: DepositRequest[];
   allWithdrawalRequests: WithdrawalRequest[];
+  loginWithGoogle: () => Promise<void>;
+  logout: () => Promise<void>;
   toggleCurrency: () => void;
   formatCurrency: (amount: number, currencyCode?: CurrencyCode) => string;
   setAccountMode: (mode: AccountMode) => void;
@@ -148,85 +155,94 @@ const generateInitialAssets = (): Asset[] => {
     );
 };
 
-// Mock Data for Admin
-const mockUsers: UserData[] = [
-    {
-        uid: "default-user",
-        fullName: "Admin User",
-        emailOrPhone: "admin@example.com",
-        realBalance: 100000,
-        demoBalance: 50000,
-        avatarUrl: "",
-        referralStats: { clicks: 150, signups: 25 },
-        accountMode: 'real',
-        currency: 'BDT',
-    },
-    {
-        uid: "user-2",
-        fullName: "Jane Doe",
-        emailOrPhone: "jane@example.com",
-        realBalance: 0,
-        demoBalance: 10000,
-        avatarUrl: "",
-        referralStats: { clicks: 10, signups: 2 },
-        accountMode: 'real',
-        currency: 'BDT',
-    }
-];
-
-const mockDepositRequests: DepositRequest[] = [
-    { id: 'dep1', userId: 'user-2', userIdentifier: 'jane@example.com', amount: 500, method: 'bKash', transactionId: 'TRX12345', status: 'pending', date: new Date().toISOString() }
-];
-
-const mockWithdrawalRequests: WithdrawalRequest[] = [
-    { id: 'wd1', userId: 'user-2', userIdentifier: 'jane@example.com', amount: 200, method: 'Nagad', accountNumber: '01712345678', status: 'pending', date: new Date().toISOString() }
-]
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const adminPassword = "Mdesa1111";
   
   const [userData, setUserData] = useState<UserData | null>(null);
-  const [allUsers, setAllUsers] = useState<UserData[]>(mockUsers);
-  
+  const [loading, setLoading] = useState(true);
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [dailyProfit, setDailyProfit] = useState<number>(0);
 
-  const [assets, setAssets] = useState<Asset[]>(generateInitialAssets());
+  const [assets, setAssets] = useState<Asset[]>([]);
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
 
   // Admin states
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
-  const [allDepositRequests, setAllDepositRequests] = useState<DepositRequest[]>(mockDepositRequests);
-  const [allWithdrawalRequests, setAllWithdrawalRequests] = useState<WithdrawalRequest[]>(mockWithdrawalRequests);
+  const [allUsers, setAllUsers] = useState<UserData[]>([]);
+  const [allDepositRequests, setAllDepositRequests] = useState<DepositRequest[]>([]);
+  const [allWithdrawalRequests, setAllWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
 
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Computed values from state
-  const isAdmin = userData?.emailOrPhone === 'admin@example.com';
+  const isAdmin = userData?.emailOrPhone === 'admin@example.com'; // Replace with your admin's email
   const accountMode = userData?.accountMode || 'real';
   const balance = accountMode === 'real' ? (userData?.realBalance || 0) : (userData?.demoBalance || 0);
   const totalInvested = investments.reduce((acc, inv) => acc + inv.amount, 0);
   const totalInvestedWithProfit = totalInvested + dailyProfit;
   const currency = currencies[userData?.currency || 'BDT'];
   const avatarUrl = userData?.avatarUrl || null;
-  const userId = userData?.uid || "default-user";
+  const userId = userData?.uid || "";
 
 
-  // Initialize a default user
-  useEffect(() => {
-    // For this standalone version, we'll set the first mock user as the current user.
-    // This user is the admin.
-    const defaultUser = allUsers.find(u => u.uid === "default-user");
-    if (defaultUser) {
-        setUserData(defaultUser);
+  const fetchAdminData = useCallback(async () => {
+    if (isAdmin) {
+      const usersSnap = await getDocs(collection(db, "users"));
+      setAllUsers(usersSnap.docs.map(doc => doc.data() as UserData));
+
+      const depositsSnap = await getDocs(collection(db, "depositRequests"));
+      setAllDepositRequests(depositsSnap.docs.map(doc => doc.data() as DepositRequest));
+
+      const withdrawalsSnap = await getDocs(collection(db, "withdrawalRequests"));
+      setAllWithdrawalRequests(withdrawalsSnap.docs.map(doc => doc.data() as WithdrawalRequest));
     }
-  }, [allUsers]);
+  }, [isAdmin]);
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setLoading(true);
+      if (user) {
+        const userDocRef = doc(db, "users", user.uid);
+        const userDoc = await getDoc(userDocRef);
+
+        if (userDoc.exists()) {
+          const fetchedUserData = userDoc.data() as UserData;
+          setUserData(fetchedUserData);
+          // Fetch related data
+          // Implement fetching for investments, deposits, withdrawals if they are stored in subcollections
+        } else {
+          // New user, create their document
+          const newUser: UserData = {
+            uid: user.uid,
+            fullName: user.displayName || "New User",
+            emailOrPhone: user.email || user.phoneNumber || "",
+            realBalance: 0,
+            demoBalance: 10000,
+            avatarUrl: user.photoURL || "",
+            referralStats: { clicks: 0, signups: 0 },
+            accountMode: 'real',
+            currency: 'BDT',
+          };
+          await setDoc(userDocRef, newUser);
+          setUserData(newUser);
+        }
+        await fetchAdminData();
+      } else {
+        setUserData(null);
+      }
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, [fetchAdminData]);
 
   // Market simulation
   useEffect(() => {
+    // Only generate assets once on mount
+    setAssets(generateInitialAssets());
+    
     marketIntervalRef.current = setInterval(() => {
       setAssets(prevAssets => {
           return prevAssets.map(asset => {
@@ -266,7 +282,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const updateUserDataField = (fields: Partial<UserData>) => {
       if (!userData) return;
-      setUserData(prev => ({...prev!, ...fields}));
+      const userDocRef = doc(db, "users", userData.uid);
+      updateDoc(userDocRef, fields); // Update Firestore
+      setUserData(prev => ({...prev!, ...fields})); // Update local state
+  };
+
+  const loginWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      toast({ title: "Logged in successfully!" });
+    } catch (error: any) {
+      console.error("Google login error:", error);
+      toast({ variant: "destructive", title: "Login Failed", description: error.message });
+    }
+  };
+
+  const logout = async () => {
+    await signOut(auth);
+    setUserData(null);
+    setInvestments([]);
+    setDepositRequests([]);
+    setWithdrawalRequests([]);
+    toast({ title: "Logged out." });
   };
   
   const setAccountMode = (mode: AccountMode) => updateUserDataField({ accountMode: mode });
@@ -278,15 +316,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return `${targetCurrency.symbol}${convertedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   
-  const updateAvatar = (file: File) => {
+  const updateAvatar = async (file: File) => {
     if (!userData) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        const url = e.target?.result as string;
+    setLoading(true);
+    const storageRef = ref(storage, `avatars/${userData.uid}`);
+    try {
+        await uploadBytes(storageRef, file);
+        const url = await getDownloadURL(storageRef);
         updateUserDataField({ avatarUrl: url });
         toast({ title: "Profile picture updated!" });
-    };
-    reader.readAsDataURL(file);
+    } catch (error: any) {
+        toast({ variant: "destructive", title: "Upload Failed", description: error.message });
+    } finally {
+        setLoading(false);
+    }
   };
 
   const addInvestment = (assetId: string, amount: number) => {
@@ -341,7 +384,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   };
   
-  const addDepositRequest = (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+  const addDepositRequest = async (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
     if (!userData) return;
     const id = `dep_${new Date().getTime()}_${userId}`;
     const newRequest: DepositRequest = {
@@ -352,14 +395,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         date: new Date().toISOString(),
         ...request,
     };
+    await setDoc(doc(db, "depositRequests", id), newRequest);
     setDepositRequests(prev => [...prev, newRequest]);
-    // Also add to admin's list for management
-    setAllDepositRequests(prev => [...prev, newRequest]);
-    
     toast({ title: "Deposit Request Submitted", description: "Your request is pending approval." });
   };
   
-  const addWithdrawalRequest = (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+  const addWithdrawalRequest = async (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
     if (!userData) return;
     const id = `wd_${new Date().getTime()}_${userId}`;
     const newRequest: WithdrawalRequest = {
@@ -370,49 +411,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       date: new Date().toISOString(),
       ...request,
     };
+    await setDoc(doc(db, "withdrawalRequests", id), newRequest);
     setWithdrawalRequests(prev => [...prev, newRequest]);
-    // Also add to admin's list for management
-    setAllWithdrawalRequests(prev => [...prev, newRequest]);
     toast({ title: "Withdrawal Request Submitted", description: "Your request is pending approval." });
   };
 
-  const handleDepositRequest = (id: string, status: 'approved' | 'rejected') => {
+  const handleDepositRequest = async (id: string, status: 'approved' | 'rejected') => {
+    const requestDocRef = doc(db, "depositRequests", id);
     const request = allDepositRequests.find(r => r.id === id);
     if (!request) return;
 
+    const batch = writeBatch(db);
+    batch.update(requestDocRef, { status });
+
     if (status === 'approved') {
-        setAllUsers(prevUsers => prevUsers.map(user => 
-            user.uid === request.userId 
-            ? { ...user, realBalance: user.realBalance + request.amount } 
-            : user
-        ));
+        const userDocRef = doc(db, "users", request.userId);
+        const user = allUsers.find(u => u.uid === request.userId);
+        if (user) {
+            batch.update(userDocRef, { realBalance: user.realBalance + request.amount });
+        }
     }
-    
-    setAllDepositRequests(prev => prev.map(r => r.id === id ? {...r, status} : r));
+    await batch.commit();
+    await fetchAdminData(); // Refresh admin data
     toast({ title: `Deposit ${status}`});
   }
 
-  const handleWithdrawalRequest = (id: string, status: 'approved' | 'rejected') => {
+  const handleWithdrawalRequest = async (id: string, status: 'approved' | 'rejected') => {
+    const requestDocRef = doc(db, "withdrawalRequests", id);
     const request = allWithdrawalRequests.find(r => r.id === id);
     if (!request) return;
-    
+
     const user = allUsers.find(u => u.uid === request.userId);
     if (!user) return;
+    
+    const batch = writeBatch(db);
     
     if (status === 'approved') {
         if (user.realBalance < request.amount) {
             toast({ variant: 'destructive', title: "Insufficient funds to approve." });
-            setAllWithdrawalRequests(prev => prev.map(r => r.id === id ? {...r, status: 'rejected'} : r));
-            return;
+            batch.update(requestDocRef, { status: 'rejected' });
+        } else {
+            const userDocRef = doc(db, "users", request.userId);
+            batch.update(userDocRef, { realBalance: user.realBalance - request.amount });
+            batch.update(requestDocRef, { status: 'approved' });
         }
-        setAllUsers(prevUsers => prevUsers.map(u => 
-            u.uid === request.userId 
-            ? { ...u, realBalance: u.realBalance - request.amount } 
-            : u
-        ));
+    } else {
+      batch.update(requestDocRef, { status: 'rejected' });
     }
 
-    setAllWithdrawalRequests(prev => prev.map(r => r.id === id ? {...r, status} : r));
+    await batch.commit();
+    await fetchAdminData();
     toast({ title: `Withdrawal ${status}`});
   };
 
@@ -426,6 +474,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const contextValue: AuthContextType = {
     userData,
+    loading,
     balance,
     userId,
     avatarUrl,
@@ -443,6 +492,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     allUsers,
     allDepositRequests,
     allWithdrawalRequests,
+    loginWithGoogle,
+    logout,
     toggleCurrency,
     formatCurrency,
     setAccountMode,
@@ -468,7 +519,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    throw new Error("useAuth must be used within an AuthContext");
   }
   return context;
 }
