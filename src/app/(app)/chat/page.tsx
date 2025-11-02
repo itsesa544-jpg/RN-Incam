@@ -11,7 +11,6 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { generateAdminNotice } from '@/ai/flows/generate-admin-notice';
 import { useToast } from '@/hooks/use-toast';
 
 // Mock messages
@@ -24,17 +23,17 @@ const initialMessages = [
 
 export default function ChatPage() {
   const router = useRouter();
-  const { user, userData, avatarUrl } = useAuth();
+  const { userData, avatarUrl } = useAuth();
   const { toast } = useToast();
   const [messages, setMessages] = useState(initialMessages);
   const [newMessage, setNewMessage] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const userId = userData?.uid;
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   
   const scrollToBottom = () => {
-    // We need to find the actual viewport div inside the ScrollArea component
     const viewport = scrollAreaRef.current?.querySelector('div[data-radix-scroll-area-viewport]');
     if (viewport) {
       viewport.scrollTop = viewport.scrollHeight;
@@ -48,11 +47,11 @@ export default function ChatPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newMessage.trim() === '' || !user || isTyping) return;
+    if (newMessage.trim() === '' || !userId || isTyping) return;
 
     const userMessage = {
       id: messages.length + 1,
-      sender: { id: user.uid, name: userData?.fullName || 'You' },
+      sender: { id: userId, name: userData?.fullName || 'You' },
       text: newMessage,
     };
 
@@ -60,36 +59,20 @@ export default function ChatPage() {
     setNewMessage('');
     setIsTyping(true);
 
-    try {
-        const aiResponse = await generateAdminNotice({ topic: newMessage });
-        const adminMessage = {
+    // Mock AI response
+    setTimeout(() => {
+      const adminMessage = {
             id: messages.length + 2,
             sender: { id: 'admin', name: 'Admin', isAi: true },
-            text: aiResponse.notice,
-        };
-        setMessages(prev => [...prev, adminMessage]);
-    } catch (error) {
-        console.error("AI response error:", error);
-        toast({
-            variant: "destructive",
-            title: "Error",
-            description: "Could not get a response from the assistant."
-        });
-        const adminMessage = {
-            id: messages.length + 2,
-            sender: { id: 'admin', name: 'Admin', isAi: true },
-            text: "Sorry, I am having trouble connecting right now.",
-        };
-        setMessages(prev => [...prev, adminMessage]);
-    } finally {
-        setIsTyping(false);
-    }
+            text: `Thanks for your message: "${newMessage}". I am a demo bot.`,
+      };
+      setMessages(prev => [...prev, adminMessage]);
+      setIsTyping(false);
+    }, 1000);
   };
   
    const handleSearch = (e: React.FormEvent) => {
      e.preventDefault();
-     // In a real app, this would search for a user and open a private chat.
-     // For this mock, we'll just show an alert.
      toast({ title: "Coming soon!", description: `User search will be implemented in a future update.`})
    };
 
@@ -124,7 +107,7 @@ export default function ChatPage() {
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-4">
           {messages.map((msg) => {
-            const isCurrentUser = msg.sender.id === user?.uid;
+            const isCurrentUser = msg.sender.id === userId;
             return (
               <div
                 key={msg.id}
@@ -197,5 +180,3 @@ export default function ChatPage() {
     </div>
   );
 }
-
-    

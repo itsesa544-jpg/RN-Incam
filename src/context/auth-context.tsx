@@ -3,22 +3,6 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { auth, db, storage } from "@/lib/firebase";
-import { User as AuthUser } from "firebase/auth";
-import { 
-  doc, 
-  setDoc, 
-  getDoc, 
-  onSnapshot, 
-  collection, 
-  query,
-  updateDoc,
-  increment,
-  writeBatch,
-  Timestamp,
-  where
-} from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 // Data structure interfaces
 export interface UserData {
@@ -31,7 +15,6 @@ export interface UserData {
   referralStats: ReferralStats;
   accountMode: AccountMode;
   currency: CurrencyCode;
-  createdAt: Timestamp;
 }
 
 export interface ReferralStats {
@@ -99,9 +82,7 @@ const currencies: Record<CurrencyCode, Currency> = {
 };
 
 interface AuthContextType {
-  user: AuthUser | null;
   userData: UserData | null;
-  loading: boolean;
   balance: number;
   userId: string;
   avatarUrl: string | null;
@@ -151,13 +132,13 @@ const generateInitialAssets = (): Asset[] => {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
-  const [user, setUser] = useState<AuthUser | null>(null);
+  
   const [userData, setUserData] = useState<UserData | null>(null);
   
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [dailyProfit, setDailyProfit] = useState<number>(0);
 
-  const [assets, setAssets] = useState<Asset[]>([]);
+  const [assets, setAssets] = useState<Asset[]>(generateInitialAssets());
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
   const marketIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -169,139 +150,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const totalInvestedWithProfit = totalInvested + dailyProfit;
   const currency = currencies[userData?.currency || 'BDT'];
   const avatarUrl = userData?.avatarUrl || null;
-  const userId = user?.uid || "default-user";
+  const userId = userData?.uid || "default-user";
 
 
-  // Initialize a default user since login/signup is removed
+  // Initialize a default user since there's no auth
   useEffect(() => {
-    const defaultUserId = "default-user";
-    const userDocRef = doc(db, "users", defaultUserId);
-
-    const setupDefaultUser = async () => {
-        const docSnap = await getDoc(userDocRef);
-        if (!docSnap.exists()) {
-            const defaultUserData: UserData = {
-                uid: defaultUserId,
-                fullName: "Guest User",
-                emailOrPhone: "guest@example.com",
-                realBalance: 10000,
-                demoBalance: 50000,
-                avatarUrl: "",
-                referralStats: { clicks: 0, signups: 0 },
-                accountMode: 'real',
-                currency: 'BDT',
-                createdAt: Timestamp.now(),
-            };
-            await setDoc(userDocRef, defaultUserData);
-            setUserData(defaultUserData);
-        } else {
-            setUserData(docSnap.data() as UserData);
-        }
-        // Mock a user object for components that expect it
-        setUser({ uid: defaultUserId } as AuthUser);
+    const defaultUserData: UserData = {
+        uid: "default-user",
+        fullName: "Guest User",
+        emailOrPhone: "guest@example.com",
+        realBalance: 10000,
+        demoBalance: 50000,
+        avatarUrl: "",
+        referralStats: { clicks: 0, signups: 0 },
+        accountMode: 'real',
+        currency: 'BDT',
     };
-
-    setupDefaultUser();
+    setUserData(defaultUserData);
   }, []);
 
-
-  // Fetch user data and subscribe to real-time updates when user is "logged in"
-  useEffect(() => {
-    if (!user?.uid) return;
-    
-    const userDocRef = doc(db, "users", user.uid);
-    const unsubscribeUser = onSnapshot(userDocRef, (doc) => {
-      if (doc.exists()) {
-        setUserData(doc.data() as UserData);
-      }
-    }, (error) => {
-        console.error("Error fetching user data:", error);
-    });
-    return () => unsubscribeUser();
-  }, [user]);
-
-   // Subscribe to investments
-    useEffect(() => {
-        if (!user?.uid) {
-            setInvestments([]);
-            return;
-        }
-        const collectionPath = `users/${user.uid}/${accountMode}Investments`;
-        const q = query(collection(db, collectionPath));
-
-        const unsubscribe = onSnapshot(q, (querySnapshot) => {
-            const fetchedInvestments: Investment[] = [];
-            querySnapshot.forEach((doc) => {
-                fetchedInvestments.push({ assetId: doc.id, ...doc.data() } as Investment);
-            });
-            setInvestments(fetchedInvestments);
-        });
-
-        return () => unsubscribe();
-    }, [user, accountMode]);
-
-    // Subscribe to user-specific deposit and withdrawal requests
-    useEffect(() => {
-        if (!user?.uid) {
-            setDepositRequests([]);
-            setWithdrawalRequests([]);
-            return;
-        }
-
-        const depositQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid));
-        const unsubDeposits = onSnapshot(depositQuery, (snapshot) => {
-            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DepositRequest));
-            setDepositRequests(requests);
-        });
-
-        const withdrawalQuery = query(collection(db, "withdrawalRequests"), where("userId", "==", user.uid));
-        const unsubWithdrawals = onSnapshot(withdrawalQuery, (snapshot) => {
-            const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WithdrawalRequest));
-            setWithdrawalRequests(requests);
-        });
-
-        return () => {
-            unsubDeposits();
-            unsubWithdrawals();
-        };
-    }, [user]);
-
-
-  // Subscribe to global data (assets)
-  useEffect(() => {
-    const assetsDocRef = doc(db, "globals", "assets");
-    const unsubAssets = onSnapshot(assetsDocRef, (doc) => {
-      if (doc.exists()) {
-        setAssets(doc.data().list);
-      } else {
-        const initialAssets = generateInitialAssets();
-        setDoc(assetsDocRef, { list: initialAssets });
-        setAssets(initialAssets);
-      }
-    });
-
-    return () => {
-        unsubAssets();
-    };
-  }, []);
 
   // Market simulation
   useEffect(() => {
-    marketIntervalRef.current = setInterval(async () => {
-      const assetsDocRef = doc(db, "globals", "assets");
-      const currentAssetsDoc = await getDoc(assetsDocRef);
-      if (!currentAssetsDoc.exists()) return;
-      
-      const currentAssets = currentAssetsDoc.data().list as Asset[];
-
-      const newAssets = currentAssets.map(asset => {
-        const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01);
-        const newPrice = Math.max(0.01, asset.price + fluctuation);
-        const change = ((newPrice - asset.price) / asset.price) * 100;
-        return { ...asset, price: newPrice, change: change };
+    marketIntervalRef.current = setInterval(() => {
+      setAssets(prevAssets => {
+          return prevAssets.map(asset => {
+              const fluctuation = (Math.random() - 0.5) * (asset.price * 0.01);
+              const newPrice = Math.max(0.01, asset.price + fluctuation);
+              const change = ((newPrice - asset.price) / asset.price) * 100;
+              return { ...asset, price: newPrice, change: change };
+          });
       });
-      
-      await setDoc(assetsDocRef, { list: newAssets });
     }, 5000);
 
     return () => {
@@ -330,10 +209,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return () => clearInterval(profitInterval);
   }, [calculateAndSetProfit]);
   
-  const updateUserDataField = async (fields: Partial<UserData>) => {
-      if (!user?.uid) return;
-      const userDocRef = doc(db, "users", user.uid);
-      await updateDoc(userDocRef, fields);
+  const updateUserDataField = (fields: Partial<UserData>) => {
+      if (!userData) return;
+      setUserData(prev => ({...prev!, ...fields}));
   };
   
   const setAccountMode = (mode: AccountMode) => updateUserDataField({ accountMode: mode });
@@ -345,22 +223,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return `${targetCurrency.symbol}${convertedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   
-  const updateAvatar = async (file: File) => {
-    if (!user) return;
-    const storageRef = ref(storage, `avatars/${user.uid}/${file.name}`);
-    try {
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadURL = await getDownloadURL(snapshot.ref);
-        await updateUserDataField({ avatarUrl: downloadURL });
+  const updateAvatar = (file: File) => {
+    if (!userData) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const url = e.target?.result as string;
+        updateUserDataField({ avatarUrl: url });
         toast({ title: "Profile picture updated!" });
-    } catch (error) {
-        console.error("Avatar upload error:", error);
-        toast({ variant: "destructive", title: "Upload Failed", description: "Could not update your profile picture." });
-    }
+    };
+    reader.readAsDataURL(file);
   };
 
-  const addInvestment = async (assetId: string, amount: number) => {
-    if (!user || !userData) return;
+  const addInvestment = (assetId: string, amount: number) => {
+    if (!userData) return;
     const asset = assets.find(a => a.id === assetId);
     if (!asset) return;
 
@@ -376,20 +251,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         purchaseDate: new Date().toISOString(),
     };
     
-    const batch = writeBatch(db);
-    const userDocRef = doc(db, "users", user.uid);
-    const investmentDocRef = doc(db, `users/${user.uid}/${accountMode}Investments`, assetId);
-
     const balanceField = accountMode === 'real' ? 'realBalance' : 'demoBalance';
-    batch.update(userDocRef, { [balanceField]: increment(-amount) });
-    batch.set(investmentDocRef, newInvestment);
+    updateUserDataField({ [balanceField]: balance - amount });
+    setInvestments(prev => [...prev, newInvestment]);
     
-    await batch.commit();
     toast({ title: "Investment Successful!", description: `You invested ${formatCurrency(amount)} in ${asset.name}.` });
   };
   
-  const sellInvestment = async (assetId: string) => {
-    if (!user || !userData) return;
+  const sellInvestment = (assetId: string) => {
+    if (!userData) return;
     const investment = investments.find(inv => inv.assetId === assetId);
     if (!investment) return;
     
@@ -400,60 +270,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const profit = minutesElapsed * profitPerMinute;
     const amountToReturn = investment.amount + profit;
 
-    const batch = writeBatch(db);
-    const userDocRef = doc(db, "users", user.uid);
-    const investmentDocRef = doc(db, `users/${user.uid}/${accountMode}Investments`, assetId);
-
     const balanceField = accountMode === 'real' ? 'realBalance' : 'demoBalance';
-    batch.update(userDocRef, { [balanceField]: increment(amountToReturn) });
-    batch.delete(investmentDocRef);
+    updateUserDataField({ [balanceField]: balance + amountToReturn });
+    setInvestments(prev => prev.filter(inv => inv.assetId !== assetId));
 
-    await batch.commit();
     toast({ title: "Investment Sold!", description: `You sold your investment and received ${formatCurrency(amountToReturn)}.` });
   };
   
   const getAssetById = (id: string) => assets.find(asset => asset.id === id);
   const toggleFavorite = (id: string) => {
-    const newAssets = assets.map(asset => asset.id === id ? { ...asset, favorite: !asset.favorite } : asset);
-    setAssets(newAssets);
-    const assetsDocRef = doc(db, "globals", "assets");
-    setDoc(assetsDocRef, { list: newAssets }, { merge: true });
+    setAssets(prevAssets => 
+        prevAssets.map(asset => 
+            asset.id === id ? { ...asset, favorite: !asset.favorite } : asset
+        )
+    );
   };
   
-  const addDepositRequest = async (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
-    if (!user || !userData) return;
-    const id = `dep_${new Date().getTime()}_${user.uid}`;
+  const addDepositRequest = (request: Omit<DepositRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+    if (!userData) return;
+    const id = `dep_${new Date().getTime()}_${userId}`;
     const newRequest: DepositRequest = {
         id,
-        userId: user.uid,
+        userId: userId,
         userIdentifier: userData.emailOrPhone,
         status: 'pending',
         date: new Date().toISOString(),
         ...request,
     };
-    await setDoc(doc(db, "depositRequests", id), newRequest);
+    setDepositRequests(prev => [...prev, newRequest]);
+    // In a real app, this would be an admin action, here we just approve it for demo.
+    setTimeout(() => {
+        setDepositRequests(prev => prev.map(r => r.id === id ? {...r, status: 'approved'} : r));
+        const balanceField = accountMode === 'real' ? 'realBalance' : 'demoBalance';
+        updateUserDataField({ [balanceField]: balance + request.amount });
+        toast({ title: "Deposit Approved", description: `Your balance has been updated.` });
+    }, 5000);
     toast({ title: "Deposit Request Submitted", description: "Your request is pending approval." });
   };
   
-  const addWithdrawalRequest = async (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
-    if (!user || !userData) return;
-    const id = `wd_${new Date().getTime()}_${user.uid}`;
+  const addWithdrawalRequest = (request: Omit<WithdrawalRequest, 'id' | 'userId' | 'userIdentifier' | 'status' | 'date'>) => {
+    if (!userData) return;
+    const id = `wd_${new Date().getTime()}_${userId}`;
     const newRequest: WithdrawalRequest = {
       id,
-      userId: user.uid,
+      userId: userId,
       userIdentifier: userData.emailOrPhone,
       status: 'pending',
       date: new Date().toISOString(),
       ...request,
     };
-    await setDoc(doc(db, "withdrawalRequests", id), newRequest);
+    setWithdrawalRequests(prev => [...prev, newRequest]);
     toast({ title: "Withdrawal Request Submitted", description: "Your request is pending approval." });
   };
 
   const contextValue: AuthContextType = {
-    user,
     userData,
-    loading: !userData, // Loading is true until userData is available
     balance,
     userId,
     avatarUrl,

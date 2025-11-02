@@ -1,7 +1,6 @@
 
 "use client";
 
-import { useAuth } from "@/context/auth-context";
 import { Header } from "@/components/header";
 import { Icons } from "@/components/icons";
 import { SidebarNav } from "@/components/sidebar-nav";
@@ -52,16 +51,6 @@ function BottomNavBar() {
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { loading } = useAuth();
-  
-  if (loading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <div className="text-lg font-semibold">Loading...</div>
-      </div>
-    );
-  }
-  
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon" variant="inset" className="hidden md:block">

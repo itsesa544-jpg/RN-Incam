@@ -12,13 +12,13 @@ import Link from "next/link";
 
 
 export default function ReferralPage() {
-  const { user } = useAuth();
+  const { userData } = useAuth();
   const { toast } = useToast();
 
   const referralLink = useMemo(() => {
-    if (!user || typeof window === 'undefined') return "";
-    return `${window.location.origin}/signup?ref=${user.uid}`;
-  }, [user]);
+    if (!userData || typeof window === 'undefined') return "";
+    return `${window.location.origin}/signup?ref=${userData.uid}`;
+  }, [userData]);
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(referralLink).then(() => {
@@ -54,7 +54,7 @@ export default function ReferralPage() {
   }
 
 
-  if (!user) {
+  if (!userData) {
     return <div>Loading...</div>;
   }
 
@@ -87,5 +87,3 @@ export default function ReferralPage() {
     </div>
   );
 }
-
-    

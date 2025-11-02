@@ -17,16 +17,16 @@ import { useRouter } from "next/navigation";
 const dailyTransactions: any[] = [];
 
 export default function ProfilePage() {
-  const { user, userData, balance, avatarUrl, updateAvatar, formatCurrency, currency } = useAuth();
+  const { userData, balance, avatarUrl, updateAvatar, formatCurrency, currency } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
 
   const referralLink = useMemo(() => {
-    if (!user || typeof window === 'undefined') return "";
-    return `${window.location.origin}/signup?ref=${user.uid}`;
-  }, [user]);
+    if (!userData || typeof window === 'undefined') return "";
+    return `${window.location.origin}/signup?ref=${userData.uid}`;
+  }, [userData]);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text).then(() => {
@@ -49,12 +49,12 @@ export default function ProfilePage() {
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file && user) {
+    if (file && userData) {
       updateAvatar(file);
     }
   };
 
-  if (!user || !userData) {
+  if (!userData) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <p>Loading user data...</p>
@@ -97,8 +97,8 @@ export default function ProfilePage() {
       <div className="text-center">
         <h1 className="text-2xl font-bold">{userData.fullName}</h1>
         <div className="text-muted-foreground flex items-center justify-center gap-2">
-            <span className="text-xs">ID: {user.uid}</span>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(user.uid)}>
+            <span className="text-xs">ID: {userData.uid}</span>
+            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(userData.uid)}>
                 <Copy className="h-4 w-4" />
             </Button>
         </div>
@@ -205,5 +205,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
